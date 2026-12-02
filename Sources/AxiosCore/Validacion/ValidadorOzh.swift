@@ -2,8 +2,9 @@ import Foundation
 
 /// Valida una frase en Ozh con un analizador descendente recursivo.
 ///
-///     <oracion>   ::= [<tiempo>] [negacion] <verbo> <particula> <sn> {<sn>} [<interrog>]
-///     <tiempo>    ::= marca_pasado | marca_futuro
+///     <oracion>   ::= [<tiempo>] [negacion] <verbo> <particula> <resto>
+///     <resto>     ::= <sn> {<sn>} [<interrog>] | <interrog-sujeto>
+///     <tiempo>   ::= marca_pasado | marca_futuro
 ///     <verbo>     ::= [prefijo_pregunta] raiz-verbo
 ///     <particula> ::= una de la regla "particulas"
 ///     <sn>        ::= <pronombre> | [<numero>] <nombre> [<pronombre>]
@@ -89,7 +90,11 @@ private struct AnalizadorOzh {
         while !c.alFinal && !esInterrogativo(c.actual) {
             sintagmas.append(try sn(&c))
         }
-        if sintagmas.isEmpty {
+        // Un interrogativo sujeto ("¿quién llegó?" → ʔoka ʔasur mar wis) es el sujeto: no
+        // hace falta otro SN. Las demás reglas del interrogativo se comprueban abajo.
+        let siguienteEsInterrogativoSujeto = esInterrogativo(c.actual)
+            && interrogativosSujeto.contains(c.actual.texto)
+        if sintagmas.isEmpty && !siguienteEsInterrogativoSujeto {
             throw ErrorValidacion(
                 motivo: "falta el sujeto: después de la partícula debe haber al menos un sintagma nominal",
                 columna: c.actual.columna
