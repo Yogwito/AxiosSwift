@@ -161,7 +161,15 @@ final class SintaxisTests: CasoSintaxis {
         // "llego" sin tilde es "llego" (1.ª, presente) o "llegó" (3.ª, pasado).
         XCTAssertEqual(try arbol("Yo llego").verbo, verbo("llegar", 1, false, .presente))
         XCTAssertEqual(try arbol("Él llego").verbo, verbo("llegar", 3, false, .pasado))
-        XCTAssertEqual(try arbol("llego").verbo, verbo("llegar", 1, false, .presente), "sin sujeto, la primera")
+        XCTAssertEqual(try arbol("llego").verbo, verbo("llegar", 3, false, .pasado), "sin sujeto, la primera: el pasado")
+    }
+
+    // Caso de P4: "¿Cuándo llegó?" pierde la tilde al normalizar y sin sujeto no hay nada
+    // que decida; la 3.ª persona del pasado va primero en vocab_es.
+    func testCuandoLlegoSinSujetoEsTerceraDelPasado() throws {
+        let o = try arbol("¿ Cuándo llego ?")
+        XCTAssertEqual(o.sujeto, .omitido)
+        XCTAssertEqual(o.verbo, verbo("llegar", 3, false, .pasado))
     }
 
     func testErroresDeConcordanciaConSuColumna() {

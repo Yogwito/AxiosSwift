@@ -21,6 +21,10 @@
 # con la misma forma y categoría (-amos es presente y pasado de los verbos en -ar).
 
 # --- Terminaciones del presente -------------------------------------------------
+# Sin tildes "-o" (presente, 1.ª sg.) y "-ó" (pasado, 3.ª sg.) se escriben igual
+# ("llego"/"llegó", "envio"/"envió"). La fila del pasado va primero para que, sin
+# sujeto que decida, se lea la 3.ª persona del pasado: "¿Cuándo llegó?" (regla R6).
+-ó|ar|terminacion_pasado|p=3;n=sg;t=pasado;base=raiz
 -o|ar,er,ir|terminacion_presente|p=1;n=sg;t=presente;base=raiz
 -as|ar|terminacion_presente|p=2;n=sg;t=presente;base=raiz
 -es|er,ir|terminacion_presente|p=2;n=sg;t=presente;base=raiz
@@ -37,7 +41,7 @@
 -í|er,ir|terminacion_pasado|p=1;n=sg;t=pasado;base=raiz
 -aste|ar|terminacion_pasado|p=2;n=sg;t=pasado;base=raiz
 -iste|er,ir|terminacion_pasado|p=2;n=sg;t=pasado;base=raiz
--ó|ar|terminacion_pasado|p=3;n=sg;t=pasado;base=raiz
+# (la fila de "-ó" de los verbos en -ar está al comienzo del presente)
 -ió|er,ir|terminacion_pasado|p=3;n=sg;t=pasado;base=raiz
 -amos|ar|terminacion_pasado|p=1;n=pl;t=pasado;base=raiz
 -imos|er,ir|terminacion_pasado|p=1;n=pl;t=pasado;base=raiz

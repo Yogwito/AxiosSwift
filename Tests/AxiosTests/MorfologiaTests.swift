@@ -55,11 +55,20 @@ final class MorfologiaTests: XCTestCase {
         XCTAssertEqual(lecturas("llegamos").count, 2)
     }
 
-    // Sin tilde "llegó" se escribe como "llego": presente 1.ª singular o pasado 3.ª singular.
+    // Sin tilde "llegó" se escribe como "llego": pasado 3.ª singular o presente 1.ª singular.
+    // La 3.ª del pasado va primero porque su fila va antes en vocab_es.
     func testSinTildeLlegoEsAmbigua() {
         XCTAssertEqual(lecturas("llego"), [
-            rasgos("llegar", 1, false, .presente),
             rasgos("llegar", 3, false, .pasado),
+            rasgos("llegar", 1, false, .presente),
+        ])
+    }
+
+    // Igual con los demás verbos en -ar: "envió" y "envío" se escriben "envio".
+    func testSinTildeEnvioEsAmbiguaConElPasadoPrimero() {
+        XCTAssertEqual(lecturas("envio"), [
+            rasgos("enviar", 3, false, .pasado),
+            rasgos("enviar", 1, false, .presente),
         ])
     }
 

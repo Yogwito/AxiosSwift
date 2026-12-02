@@ -111,6 +111,12 @@ función tiene cada sintagma y cómo se llena el árbol.
   que concuerdan con el sujeto (explícito o interrogativo); si queda más de una, se usa la
   primera en el orden de los datos ("enviamos" → presente). Si ninguna concuerda, es un
   error de concordancia con su columna. Con los posesivos igual: "su" → primer candidato.
+  Sin tildes "llego" es "llego" (1.ª del presente) o "llegó" (3.ª del pasado), y lo mismo
+  "envio", "hablo", "escucho", "espero" y "visito": la fila de `-ó` va antes que la de
+  `-o` en `vocab_es`, así que sin sujeto se lee la 3.ª persona del pasado ("¿Cuándo
+  llegó?" → `kom ir vinok ka`). El costo: una afirmativa sin sujeto ni tilde en un verbo
+  en -ar ("Espero su respuesta", "Escucho el mensaje") también sale en 3.ª del pasado;
+  para decir "yo" hay que escribir el sujeto ("Yo espero su respuesta").
 - **R7. Sujeto omitido.** Si al final no hay sujeto, el sujeto es `.omitido` y la persona
   y el número salen del verbo ("¿Cuándo llegan?" → 3.ª plural).
 - **R8. Tipo de oración.** Con `<sint-interrog>`, pregunta parcial. Si no, pregunta de
@@ -397,10 +403,13 @@ Ejemplos:
 | queremos | quer + -emos (presente, -er) | querer 1pl presente |
 | venimos | ven + -imos | venir 1pl presente (el pasado se descarta: `ven-` está excluida) |
 | enviamos | envi + -amos | enviar 1pl presente **y** enviar 1pl pasado |
+| llego | lleg + -ó / -o | llegar 3sg pasado **y** llegar 1sg presente (sin tildes "-ó" y "-o" son iguales) |
 | van | forma supletiva | ir 3pl presente |
 
 Si una forma tiene varias lecturas se devuelven todas, en el orden del archivo de datos:
-la morfología no adivina, y el analizador sintáctico elige con el contexto. Para los
+la morfología no adivina, y el analizador sintáctico elige con el contexto. Por eso la
+fila de `-ó` (3.ª del pasado) va antes que la de `-o` (1.ª del presente): sin contexto,
+"llego" es "llegó" (regla R6). Para los
 sustantivos se hace lo mismo con `terminacion_plural`: "luces" → luc + -es → luz.
 
 ### Interfaz
@@ -853,7 +862,7 @@ prueba). Una lengua cuenta como traducida solo si hay texto y su validador lo ap
 | Test | Qué comprueba |
 |------|---------------|
 | `testCadaParDaLaTraduccionEsperada` | Cada par da lo esperado en Kethari, en Ozh y en el motivo, y se registra una sola vez. No se detiene en el primer fallo: cada diferencia se informa con línea del archivo, autor, pregunta, esperado y obtenido |
-| `testLosEsperadosSonValidosYHayAlMenosTreinta` | Toda traducción esperada que no es `—` pasa `validarKethari` / `validarOzh`, así un par mal escrito se detecta solo. Además exige al menos 30 pares; con 38 se ejecuta completo |
+| `testLosEsperadosSonValidosYHayAlMenosTreinta` | Toda traducción esperada que no es `—` pasa `validarKethari` / `validarOzh`, así un par mal escrito se detecta solo. Además exige al menos 30 pares; con 39 se ejecuta completo |
 | `testCadaAutorTieneAlMenosOchoPares` | Cada integrante (P1 a P4) tiene al menos 8 pares; si a alguno le faltan, el mensaje dice cuántos. Hoy todos llegan, así que se ejecuta completo |
 
 Pares por autor:
@@ -861,10 +870,10 @@ Pares por autor:
 | Autor | Pares | Enfoque |
 |-------|-------|---------|
 | P1 | 8 | Números en letras (hasta 9 999), sin tildes, mayúsculas y correcciones ortográficas ("lelgarán", "estrelas", "quremos") |
-| P2 | 9 | Tiempos (también "ir a + infinitivo"), negación, posesivos, sujeto omitido e interrogativos (qué, cuándo, dónde, cuántos, quién), y el sujeto omitido con verbo transitivo ("¿vieron nuestras naves?") |
+| P2 | 10 | Tiempos (también "ir a + infinitivo"), negación, posesivos, sujeto omitido e interrogativos (qué, cuándo, dónde, cuántos, quién), el sujeto omitido con verbo transitivo ("¿vieron nuestras naves?") y "¿Cuándo llegó?", que sin tilde ni sujeto es 3.ª del pasado |
 | P3 | 12 | Números en base 6 y 10 y posesivos (8), y trampas que no deben traducirse ("Sí.", "Se" y "Sen": no son formas de ser), y "¿Quién llegó?", con el interrogativo como único sujeto en las dos lenguas |
 | P4 | 9 | Datos: semana 2 ("tierra" sin forma vigente en Kethari y la señal 9), números en letras en base 6 (26 y 100), lo que no se transmite (palabra desconocida, más de 9 999, pregunta vacía y el concepto de dos palabras "territorio reclamado") y posesivo plural en una pregunta |
-| Total | 38 (mínimo 30) | |
+| Total | 39 (mínimo 30) | |
 
 ## CLI e historial (P4)
 
@@ -981,7 +990,7 @@ Pendiente de redactar por el integrante.
 
 ### P2 — (nombre)
 
-Pendiente de redactar por el integrante.
+Para mi parte (morfología verbal, gramática BNF, analizador sintáctico y árbol intermedio) usé Claude, con su modelo Opus, como apoyo para revisar el código y buscar posibles errores, y para proponer soluciones cuando aparecían esos errores.
 
 ### P3 (Traducción)
 
