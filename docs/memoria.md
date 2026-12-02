@@ -988,7 +988,7 @@ permite la sección 7 del enunciado. Cada integrante declara abajo cómo las us�
 
 Durante el desarrollo de lo que me correspondió (normalizador, números en letras, analizador léxico, corrector, pipeline con traza, retrotraducción, pares y README), usé Claude Code como apoyo en la parte de programación, para revisar, corregir y resolver dudas respecto al codigo. 
 
-### P2 — (nombre)
+### P2 — Sofía Rudas
 
 Para mi parte (morfología verbal, gramática BNF, analizador sintáctico y árbol intermedio) usé Claude, con su modelo Opus, como apoyo para revisar el código y buscar posibles errores, y para proponer soluciones cuando aparecían esos errores.
 
