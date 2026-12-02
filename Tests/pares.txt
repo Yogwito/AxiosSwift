@@ -79,6 +79,11 @@ P2|¿quién no escuchó el mensaje?|sem ombra nurhuok ka|ʔoka ne ʔanem mar ves
 # "ver" es transitivo (rasgo tr de vocab_es) y no hay otro objeto: "nuestras naves" es el
 # objeto aunque concuerde con el verbo, y el sujeto omitido se repone con ellos (R4).
 P2|¿vieron nuestras naves?|iresh anir kumesh korok ka|ʔoka ʔaʔim mar oruvi gor ʔenka
+# Caso de P4: sin tilde "llegó" es "llego" y no hay sujeto que decida; la fila de la
+# 3.ª del pasado (-ó) va primero en vocab_es (R6) y el sujeto omitido se repone con él
+# (ir / oru). Kethari: kom + ir + vin-ok (pasado) + ka. Ozh: ʔoka (pasado) + ʔa-sur
+# (pregunta) + mar + oru + wem al final.
+P2|¿Cuándo llegó?|kom ir vinok ka|ʔoka ʔasur mar oru wem
 
 # --- P1: números en letras, sin tildes, mayúsculas y correcciones ------------------
 # Los números llegan en letras y el normalizador los pasa a cifras antes del analizador léxico.
