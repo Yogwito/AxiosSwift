@@ -986,4 +986,10 @@ Para mi parte usé Claude Code como asistente de programación. Me ayudó a leer
 
 ### P4 — Juan Sebastián Arias Rueda
 
-Pendiente: pegar la declaración de P4.
+Declaración de uso de inteligencia artificial
+
+Durante el desarrollo del ejercicio se utilizaron herramientas de inteligencia artificial, específicamente Claude, de Anthropic, como recursos de apoyo para resolver dudas puntuales, realizar consultas técnicas y recibir asesoramiento relacionado con el código.
+
+Toda la lógica del programa, la arquitectura y el desarrollo del backend fueron diseñados e implementados manualmente por mí. Los modelos de Anthropic también sirvieron de apoyo en la escritura de las pruebas (tests) y en la adaptación multiplataforma del programa, con el objetivo de garantizar su funcionamiento en Swift tanto en Linux y Windows como en macOS.
+
+El uso de inteligencia artificial fue complementario al proceso de desarrollo, sin sustituir mi razonamiento, la toma de decisiones ni la implementación de la lógica principal del ejercicio.
