@@ -35,15 +35,22 @@ final class BaseDatosTests: XCTestCase {
             .appendingPathComponent(UUID().uuidString)
             .appendingPathExtension("db")
         defer { try? FileManager.default.removeItem(at: url) }
-        let ruta = url.withUnsafeFileSystemRepresentation { String(cString: $0!) }
+        let ruta = rutaSistema(url)
 
+        // Cada conexión vive solo dentro de su bloque: al salir, deinit cierra la BD.
+        // En Windows un archivo abierto no se puede borrar, así que se cierra antes.
         do {
             let bd = try BaseDatos(ruta: ruta)
             try bd.insertarLexico(es: "nave", lengua: .kethari, forma: "kum", categoria: "sustantivo", cargaId: nil)
         }
+        do {
+            let reabierta = try BaseDatos(ruta: ruta)
+            XCTAssertEqual(reabierta.traduccion(es: "nave", lengua: .kethari, en: nil), "kum")
+        }
 
-        let reabierta = try BaseDatos(ruta: ruta)
-        XCTAssertEqual(reabierta.traduccion(es: "nave", lengua: .kethari, en: nil), "kum")
+        // Con las dos conexiones cerradas el borrado debe funcionar en todos los SO.
+        try FileManager.default.removeItem(at: url)
+        XCTAssertFalse((try? url.checkResourceIsReachable()) == true)
     }
 
     // MARK: - Léxico
@@ -59,8 +66,8 @@ final class BaseDatosTests: XCTestCase {
 
     func testInsertarDosVecesDejaUnaFila() throws {
         let bd = try nuevaBD(en: t0)
-        try bd.insertarLexico(es: "nave", lengua: .kethari, forma: "kum", categoria: "sustantivo", cargaId: nil)
-        try bd.insertarLexico(es: "nave", lengua: .kethari, forma: "kum", categoria: "sustantivo", cargaId: nil)
+        XCTAssertTrue(try bd.insertarLexico(es: "nave", lengua: .kethari, forma: "kum", categoria: "sustantivo", cargaId: nil))
+        XCTAssertFalse(try bd.insertarLexico(es: "nave", lengua: .kethari, forma: "kum", categoria: "sustantivo", cargaId: nil))
         XCTAssertEqual(try bd.contarFilas("lexico"), 1)
     }
 
@@ -128,14 +135,14 @@ final class BaseDatosTests: XCTestCase {
         let bd = try BaseDatos(ruta: ":memory:")
         bd.reloj = { ahora }
 
-        try bd.insertarRegla(lengua: .kethari, clave: "base", valor: "6", cargaId: nil)
+        XCTAssertTrue(try bd.insertarRegla(lengua: .kethari, clave: "base", valor: "6", cargaId: nil))
         XCTAssertEqual(bd.regla("base", lengua: .kethari), "6")
 
-        try bd.insertarRegla(lengua: .kethari, clave: "base", valor: "6", cargaId: nil)
+        XCTAssertFalse(try bd.insertarRegla(lengua: .kethari, clave: "base", valor: "6", cargaId: nil))
         XCTAssertEqual(try bd.contarFilas("regla"), 1)
 
         ahora = t1
-        try bd.insertarRegla(lengua: .kethari, clave: "base", valor: "8", cargaId: nil)
+        XCTAssertTrue(try bd.insertarRegla(lengua: .kethari, clave: "base", valor: "8", cargaId: nil))
         XCTAssertEqual(bd.regla("base", lengua: .kethari), "8")
         XCTAssertEqual(try bd.contarFilas("regla"), 2)
         XCTAssertNil(bd.regla("base", lengua: .ozh))
@@ -160,5 +167,59 @@ final class BaseDatosTests: XCTestCase {
         try bd.insertarLexico(es: "nave", lengua: .kethari, forma: "kum", categoria: "sustantivo", cargaId: nil)
         XCTAssertTrue(bd.existeForma("kum", lengua: .kethari))
         XCTAssertFalse(bd.existeForma("kum", lengua: .ozh))
+    }
+
+    // MARK: - Registro de preguntas
+
+    func testRegistrarYLeerPreguntas() throws {
+        var ahora = t0
+        let bd = try BaseDatos(ruta: ":memory:")
+        bd.reloj = { ahora }
+
+        let primera = RegistroPregunta(
+            fecha: t0, original: "¿Cuado llegan?", normalizada: "cuando llegan ?",
+            correcciones: [Correccion(original: "cuado", corregida: "cuando", distancia: 1)],
+            kethari: "kom vinime ka", ozh: nil, validaK: true, validaO: false,
+            motivo: "sin traducción ozh", traza: "[entrada] ¿Cuado llegan?"
+        )
+        let id1 = try bd.registrar(primera)
+
+        ahora = t1
+        let id2 = try bd.registrar(RegistroPregunta(fecha: t1, original: "segunda"))
+        XCTAssertGreaterThan(id2, id1)
+
+        let todas = bd.preguntas(desde: nil)
+        XCTAssertEqual(todas.count, 2)
+        var esperada = primera
+        esperada.id = id1
+        XCTAssertEqual(todas[0], esperada, "ida y vuelta completa, correcciones incluidas")
+        XCTAssertEqual(todas[1].correcciones, [])
+
+        let desdeT1 = bd.preguntas(desde: t1)
+        XCTAssertEqual(desdeT1.map(\.original), ["segunda"])
+        XCTAssertEqual(bd.preguntas(desde: t2), [])
+    }
+
+    func testHistorialPalabraIncluyeFilasCerradas() throws {
+        var ahora = t0
+        let bd = try BaseDatos(ruta: ":memory:")
+        bd.reloj = { ahora }
+        let carga = try bd.crearCarga(archivo: "lexico_v0.7.txt", tipo: "lexico", version: "0.7")
+        try bd.insertarLexico(es: "tierra", lengua: .kethari, forma: "teka", categoria: "sustantivo", cargaId: carga)
+        try bd.insertarLexico(es: "tierra", lengua: .ozh, forma: "mak", categoria: "sustantivo", cargaId: carga)
+        ahora = t1
+        _ = try bd.corregirSignificado(
+            lengua: .kethari, forma: "teka", anterior: "tierra", nuevo: "territorio reclamado", cargaId: nil
+        )
+
+        let porForma = bd.historialPalabra("teka")
+        XCTAssertEqual(porForma.map(\.es), ["tierra", "territorio reclamado"])
+        XCTAssertEqual(porForma[0].vigenteHasta, t1)
+        XCTAssertEqual(porForma[0].archivo, "lexico_v0.7.txt")
+        XCTAssertNil(porForma[1].vigenteHasta)
+        XCTAssertNil(porForma[1].archivo)
+
+        let porEspanol = bd.historialPalabra("TIERRA")
+        XCTAssertEqual(porEspanol.map(\.lengua), [.kethari, .ozh])
     }
 }
