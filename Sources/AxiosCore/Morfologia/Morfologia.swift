@@ -240,9 +240,11 @@ public struct Morfologia {
         let clases = entrada.lemas  // ar, er, ir: verbos a los que se aplica
         let pegadaAlInfinitivo = entrada.rasgos[Formato.base] == Formato.baseInfinitivo
 
-        // Filas de vocab_es para esta raíz ("vendr-", "ven-") en el mismo tiempo.
+        // Filas de vocab_es para esta raíz ("vendr-", "ven-") en el mismo tiempo. Una
+        // fila puede valer para varios tiempos separados por comas ("s-": presente,pasado).
         let filasRaiz = lexicon.entradasEspanol(forma: raiz + "-").filter {
-            tiempo(de: $0) == tiempoTerminacion
+            ($0.rasgos[Formato.tiempo] ?? "").split(separator: ",")
+                .contains { $0.trimmingCharacters(in: .whitespaces) == tiempoTerminacion.rawValue }
         }
         func lemas(_ categoria: String) -> [String] {
             filasRaiz.filter { $0.categoria == categoria }.flatMap(\.lemas)

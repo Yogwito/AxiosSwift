@@ -89,6 +89,18 @@ final class MorfologiaTests: XCTestCase {
         XCTAssertEqual(lecturas("vino"), [rasgos("venir", 3, false, .pasado)])
     }
 
+    // ser no tiene raíz regular: todas sus formas de presente y pasado son supletivas
+    // (soy, es, son, fui, fue...). Sin excluir "s-", "sí", "se" y "sen" se leían como
+    // s-í (yo fui), s-e (él es) y s-en (ellos son), y se traducían inventando un verbo.
+    func testSerNoTieneRaizRegular() {
+        for forma in ["sí", "si", "se", "sen", "Se", "SEN"] {
+            XCTAssertEqual(lecturas(forma), [], "\(forma) no es una forma de ser")
+        }
+        XCTAssertEqual(lecturas("es"), [rasgos("ser", 3, false, .presente)])
+        XCTAssertEqual(lecturas("fue").first, rasgos("ser", 3, false, .pasado))
+        XCTAssertEqual(lecturas("será"), [rasgos("ser", 3, false, .futuro)], "el futuro va pegado al infinitivo")
+    }
+
     // querer: "quier-" en presente, "quis-" en pasado y "querr-" en futuro.
     func testQuerer() {
         XCTAssertEqual(lecturas("quieren"), [rasgos("querer", 3, true, .presente)])

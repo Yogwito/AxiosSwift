@@ -21,6 +21,14 @@ P3|mi nave llegó|an kum vinok|ʔoka sur zi gor ʔen
 P3|nuestras 12 naves llegarán|ra-vo anir kumesh vinime|venu sur zi ois-dav gor ʔenka
 # Número y posesivo en una pregunta: ka al final en Kethari, interrogativo al final en Ozh.
 P3|¿ cuándo llegarán nuestras 5 naves ?|kom pai anir kumesh vinime ka|venu ʔasur mar ulo gor ʔenka wem
+# Trampas: "sí", "se" y "sen" parecían formas de ser (s-í, s-e, s-en) y se traducían
+# como "yo fui", "él es" y "ellos son". Ser no tiene raíz regular: no se traducen.
+P3|Sí.|—|—|palabra desconocida 'si'
+P3|Se|—|—|palabra desconocida 'se'
+P3|Sen|—|—|palabra desconocida 'sen'
+# Lo rechazado no se transmite: en Ozh el interrogativo sujeto va al final y no queda
+# ningún sintagma después de la partícula (ʔoka ʔasur mar wis), así que no sale. Kethari sí.
+P3|¿Quién llegó?|sem vinok ka|—
 
 # --- P4: datos (semana 2, base 6, lo que no se transmite) ---------------------------
 # Semana 2: teka pasó a "territorio reclamado"; "tierra" no tiene forma vigente en Kethari.

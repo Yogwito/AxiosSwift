@@ -82,6 +82,25 @@ final class PipelineTests: XCTestCase {
         XCTAssertTrue(r.validaO)
     }
 
+    // MARK: - No sale lo que no se puede volver a leer (condición 2)
+
+    /// "¿Quién llegó?": en Ozh sale `ʔoka ʔasur mar wis` y el validador la rechaza
+    /// (falta un sintagma después de la partícula). Esa frase no se guarda como
+    /// traducción: la lengua queda vacía, el motivo dice por qué y el intento solo
+    /// queda en la traza. Kethari sí se traduce.
+    func testLoQueElValidadorRechazaNoSeGuardaComoTraduccion() throws {
+        let (r, traza) = traducir("¿Quién llegó?", bd: try bdCompleta())
+        XCTAssertEqual(r.kethari, "sem vinok ka")
+        XCTAssertTrue(r.validaK)
+
+        XCTAssertNil(r.ozh, "una frase rechazada no se transmite")
+        XCTAssertFalse(r.validaO)
+        XCTAssertTrue(r.motivo?.contains("Ozh rechazada por el validador") == true, r.motivo ?? "")
+        XCTAssertTrue(r.motivo?.contains("ʔoka ʔasur mar wis") == true, "el motivo dice qué se rechazó: \(r.motivo ?? "")")
+        let ozh = traza.fases.first { $0.nombre == Pipeline.Fase.ozh }
+        XCTAssertEqual(ozh?.salida, "ʔoka ʔasur mar wis", "el intento queda en la traza")
+    }
+
     // MARK: - Traza
 
     func testTrazaTieneTodasLasFasesEnOrden() throws {

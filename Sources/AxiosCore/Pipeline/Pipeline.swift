@@ -76,9 +76,12 @@ public enum Pipeline {
                     retro.append("\(lengua == .kethari ? "K" : "O"): \(rt.texto)")
                 }
             } else {
+                // Lo que el validador rechaza no se transmite (condición 2): la lengua
+                // queda sin traducción y el intento solo aparece en el motivo y la traza.
+                if lengua == .kethari { registro.kethari = nil } else { registro.ozh = nil }
                 let donde = r.columna.map { " (columna \($0))" } ?? ""
                 validaciones.append("\(lengua.rawValue): inválida\(donde): \(r.motivo ?? "")")
-                motivos.append("\(lengua.nombre) rechazada por el validador\(donde): \(r.motivo ?? "")")
+                motivos.append("\(lengua.nombre) rechazada por el validador\(donde): \(r.motivo ?? "") · intento: \(texto)")
             }
         }
         if !validaciones.isEmpty {
