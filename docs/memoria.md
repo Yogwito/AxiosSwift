@@ -851,18 +851,18 @@ prueba). Una lengua cuenta como traducida solo si hay texto y su validador lo ap
 | Test | Qué comprueba |
 |------|---------------|
 | `testCadaParDaLaTraduccionEsperada` | Cada par da lo esperado en Kethari, en Ozh y en el motivo, y se registra una sola vez. No se detiene en el primer fallo: cada diferencia se informa con línea del archivo, autor, pregunta, esperado y obtenido |
-| `testLosEsperadosSonValidosYHayAlMenosTreinta` | Toda traducción esperada que no es `—` pasa `validarKethari` / `validarOzh`, así un par mal escrito se detecta solo. Se omite (`XCTSkip`) mientras haya menos de 30 pares |
-| `testCadaAutorTieneAlMenosOchoPares` | Cada integrante (P1 a P4) tiene al menos 8 pares. Se omite mientras solo falten los de P1 y P2, y el mensaje dice cuántos faltan a cada uno; si falta en P3 o P4, falla |
+| `testLosEsperadosSonValidosYHayAlMenosTreinta` | Toda traducción esperada que no es `—` pasa `validarKethari` / `validarOzh`, así un par mal escrito se detecta solo. Además exige al menos 30 pares; con 38 se ejecuta completo |
+| `testCadaAutorTieneAlMenosOchoPares` | Cada integrante (P1 a P4) tiene al menos 8 pares; si a alguno le faltan, el mensaje dice cuántos. Hoy todos llegan, así que se ejecuta completo |
 
 Pares por autor:
 
 | Autor | Pares | Enfoque |
 |-------|-------|---------|
-| P1 | 0 (faltan 8) | — |
-| P2 | 0 (faltan 8) | — |
-| P3 | 8 | Números en base 6 y 10 y posesivos |
+| P1 | 8 | Números en letras (hasta 9 999), sin tildes, mayúsculas y correcciones ortográficas ("lelgarán", "estrelas", "quremos") |
+| P2 | 9 | Tiempos (también "ir a + infinitivo"), negación, posesivos, sujeto omitido e interrogativos (qué, cuándo, dónde, cuántos, quién), y el sujeto omitido con verbo transitivo ("¿vieron nuestras naves?") |
+| P3 | 12 | Números en base 6 y 10 y posesivos (8), y trampas que no deben traducirse: "Sí.", "Se" y "Sen" (no son formas de ser) y "¿Quién llegó?", que en Ozh el validador rechaza y no se transmite |
 | P4 | 9 | Datos: semana 2 ("tierra" sin forma vigente en Kethari y la señal 9), números en letras en base 6 (26 y 100), lo que no se transmite (palabra desconocida, más de 9 999, pregunta vacía y el concepto de dos palabras "territorio reclamado") y posesivo plural en una pregunta |
-| Total | 17 de 30 | |
+| Total | 38 (mínimo 30) | |
 
 ## CLI e historial (P4)
 
