@@ -987,7 +987,7 @@ Pendiente de redactar por el integrante.
 
 ### P2 — (nombre)
 
-Pendiente de redactar por el integrante.
+Para mi parte (morfología verbal, gramática BNF, analizador sintáctico y árbol intermedio) usé Claude, con su modelo Opus, como apoyo para revisar el código y buscar posibles errores, y para proponer soluciones cuando aparecían esos errores.
 
 ### P3 (Traducción)
 
