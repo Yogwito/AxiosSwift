@@ -984,9 +984,9 @@ modelos de lenguaje; cada traducción sale del manual (`data/`), de las reglas y
 escrito por el equipo. Durante el desarrollo el equipo sí usó herramientas de IA, como
 permite la sección 7 del enunciado. Cada integrante declara abajo cómo las usó.
 
-### P1 — (nombre)
+### P1 — Sofia Bermudez Gonzalez
 
-Pendiente de redactar por el integrante.
+Durante el desarrollo de lo que me correspondió (normalizador, números en letras, analizador léxico, corrector, pipeline con traza, retrotraducción, pares y README), usé Claude Code como apoyo en la parte de programación, para revisar, corregir y resolver dudas respecto al codigo. 
 
 ### P2 — (nombre)
 
