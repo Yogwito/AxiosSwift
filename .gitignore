@@ -4,3 +4,7 @@
 .DS_Store
 xcuserdata/
 .vscode/
+
+# Copias que deja la compilación en la raíz (el esquema real está en Sources/AxiosCore/Recursos/)
+/Info.plist
+/schema.sql
