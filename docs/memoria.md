@@ -868,10 +868,4 @@ Pares por autor:
 
 ### P3 (Traducción)
 
-Para mi parte (conversión de números, generadores de Kethari y Ozh y manejo de palabras sin respaldo) usé Claude Code, el asistente de programación de Anthropic, durante el desarrollo. Lo usé para leer el repositorio y los contratos de las otras partes (`Modelos.swift`, el árbol intermedio de P2 y los validadores de P4), para escribir los tests primero y luego el código que los hacía pasar, para correr `swift build` y `swift test` después de cada cambio y para redactar las entradas de la bitácora y la sección de errores de esta memoria. También hizo los commits en mis ramas `feature/p3-*`, uno a la vez y con el mensaje de la guía del equipo.
-
-Las decisiones que el enunciado no resolvía las tomé yo. En cada caso el asistente me presentó dos o tres opciones con sus consecuencias y yo elegí: que "nosotros" sea siempre anir en Kethari, que la partícula de Ozh salga del tipo de frase (zi para afirmar, mar para preguntar) y que las palabras sin traducción queden en español entre corchetes. Cada decisión está en la bitácora con la fecha y el test que la prueba. La base 6 de Kethari la propuso el asistente a partir de las señales 3, 7 y 10, y la acepté después de comprobar las cuentas.
-
-Al terminar cada pieza le pedí que me la explicara para poder defenderla en la sustentación, y comprobé que las frases generadas coincidieran con las señales y que los validadores de P4 las aceptaran. Una limitación: el asistente no tuvo el manual en .docx, así que trabajó con las señales, las reglas de `data/` y el código del repositorio. Donde el manual podría decir otra cosa (las partículas de Ozh, anir y anul) lo dejé anotado en la bitácora.
-
-El programa no usa IA ni red mientras se ejecuta. Los generadores solo leen el léxico y las reglas de la base de datos, y en `Sources/` no hay ninguna palabra de Kethari ni de Ozh.
+Para mi parte usé Claude Code como asistente de programación. Me ayudó a leer lo que ya existía en el repositorio, a escribir el código y los tests. Las decisiones que el enunciado no resolvía (anir en Kethari, la partícula de Ozh y cómo retener las palabras sin traducción) las tomé yo entre las opciones que me presentó, y comprobé cada resultado con los tests y los validadores. El programa no usa IA ni red mientras se ejecuta.
