@@ -992,7 +992,7 @@ Pendiente de redactar por el integrante.
 
 Para mi parte (morfología verbal, gramática BNF, analizador sintáctico y árbol intermedio) usé Claude, con su modelo Opus, como apoyo para revisar el código y buscar posibles errores, y para proponer soluciones cuando aparecían esos errores.
 
-### P3 (Traducción)
+### P3 — Juan José Trujillo
 
 Para mi parte usé Claude Code como asistente de programación. Me ayudó a leer lo que ya existía en el repositorio, a escribir el código y los tests. Las decisiones que el enunciado no resolvía (anir en Kethari, la partícula de Ozh y cómo retener las palabras sin traducción) las tomé yo entre las opciones que me presentó, y comprobé cada resultado con los tests y los validadores. El programa no usa IA ni red mientras se ejecuta.
 
