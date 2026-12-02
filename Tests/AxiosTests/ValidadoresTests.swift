@@ -118,6 +118,29 @@ final class ValidadoresTests: XCTestCase {
         XCTAssertEqual(o("ne ʔim zi ʔenka gor").estructura, "[NEG] [V ʔim] [P zi] [S ʔenka] [O gor]")
     }
 
+    /// "¿Quién llegó?": el interrogativo sujeto (regla interrogativo_sujeto) es el sujeto,
+    /// así que no hace falta otro SN después de la partícula.
+    func testOzhInterrogativoSujetoSinOtroSN() {
+        let r = o("ʔoka ʔasur mar wis")
+        XCTAssertTrue(r.valida, r.motivo ?? "")
+        XCTAssertEqual(r.estructura, "[T ʔoka] [V ʔasur] [P mar] [S wis]")
+        XCTAssertTrue(o("ʔatal mar wis").valida)
+    }
+
+    /// Un interrogativo que no es sujeto ("wem", cuándo) no reemplaza al sujeto.
+    func testOzhInterrogativoNoSujetoSigueExigiendoSN() {
+        let r = o("ʔoka ʔasur mar wem")
+        XCTAssertFalse(r.valida)
+        XCTAssertTrue(r.motivo?.contains("falta el sujeto") == true, r.motivo ?? "nil")
+        XCTAssertEqual(r.columna, 16)
+    }
+
+    /// Sin otro SN el interrogativo sujeto sigue las reglas de todo interrogativo.
+    func testOzhInterrogativoSujetoSoloAlFinalYConPrefijo() {
+        XCTAssertTrue(o("sur mar wis").motivo?.contains("prefijo de pregunta") == true)
+        XCTAssertTrue(o("ʔasur mar wis oruvi").motivo?.contains("solo puede estar al final") == true)
+    }
+
     func testOzhNoTienePlural() {
         let r = o("lom tho oruvi ilush")
         XCTAssertFalse(r.valida)

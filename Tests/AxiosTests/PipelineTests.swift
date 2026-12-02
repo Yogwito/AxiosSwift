@@ -84,12 +84,15 @@ final class PipelineTests: XCTestCase {
 
     // MARK: - No sale lo que no se puede volver a leer (condición 2)
 
-    /// "¿Quién llegó?": en Ozh sale `ʔoka ʔasur mar wis` y el validador la rechaza
-    /// (falta un sintagma después de la partícula). Esa frase no se guarda como
-    /// traducción: la lengua queda vacía, el motivo dice por qué y el intento solo
-    /// queda en la traza. Kethari sí se traduce.
+    /// "¿Quién llegó?" da en Ozh `ʔoka ʔasur mar wis`, que vale porque la regla
+    /// `interrogativo_sujeto` dice que "wis" es el sujeto. Si el manual retira esa regla,
+    /// el validador la rechaza (falta un sintagma después de la partícula) aunque el
+    /// generador no cambie: esa frase no se guarda como traducción, la lengua queda
+    /// vacía, el motivo dice por qué y el intento solo queda en la traza. Kethari sí sale.
     func testLoQueElValidadorRechazaNoSeGuardaComoTraduccion() throws {
-        let (r, traza) = traducir("¿Quién llegó?", bd: try bdCompleta())
+        let bd = try bdCompleta()
+        XCTAssertTrue(try bd.insertarRegla(lengua: .ozh, clave: "interrogativo_sujeto", valor: "", cargaId: nil))
+        let (r, traza) = traducir("¿Quién llegó?", bd: bd)
         XCTAssertEqual(r.kethari, "sem vinok ka")
         XCTAssertTrue(r.validaK)
 

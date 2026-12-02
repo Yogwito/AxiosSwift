@@ -613,7 +613,8 @@ la categoría que corresponde (plural solo en sustantivos, tiempo y negación so
 ### BNF de Ozh
 
 ```
-<oracion>   ::= [<tiempo>] [negacion] <verbo> <particula> <sn> {<sn>} [<interrog>]
+<oracion>   ::= [<tiempo>] [negacion] <verbo> <particula> <resto>
+<resto>     ::= <sn> {<sn>} [<interrog>] | <interrog-sujeto>
 <tiempo>    ::= marca_pasado | marca_futuro
 <verbo>     ::= [prefijo_pregunta] raiz-verbo
 <particula> ::= una de la regla "particulas"
@@ -625,7 +626,9 @@ Restricciones:
 
 - Una sola marca de tiempo y solo al inicio.
 - La partícula va justo después del verbo.
-- Sujeto obligatorio: al menos un `<sn>` después de la partícula.
+- Sujeto obligatorio: al menos un `<sn>` después de la partícula, salvo que lo que siga sea
+  un interrogativo de la regla `interrogativo_sujeto` (`wis`): ese interrogativo es el sujeto
+  (`ʔoka ʔasur mar wis` → `[T ʔoka] [V ʔasur] [P mar] [S wis]`).
 - El `<interrog>` solo puede ir al final y solo si el verbo lleva `prefijo_pregunta`.
 - Los nombres no llevan plural: una forma con sufijo no existe en el léxico de Ozh y se
   rechaza como palabra desconocida.
@@ -804,11 +807,10 @@ pero no siempre iguales a la transcripción, por decisiones documentadas:
 
 ### Casos no traducibles
 
-- **"¿Quién llegó?" en Ozh.** Con el interrogativo como sujeto y sin objeto sale
-  `ʔoka ʔasur mar wis`, y el validador la rechaza: Ozh exige al menos un sintagma después
-  de la partícula, y el interrogativo va al final, fuera de ese hueco. En Kethari sí se
-  traduce (`sem vinok ka`), porque allí el interrogativo puede hacer de sujeto. Para
-  resolverlo haría falta que el manual diga dónde va un interrogativo sujeto en Ozh.
+- **"¿Quién llegó?" en Ozh** (resuelto el 2026-12-02). Antes salía `ʔoka ʔasur mar wis` y el
+  validador la rechazaba porque exigía un sintagma después de la partícula. Ahora `wis`, que
+  la regla `interrogativo_sujeto` ya declaraba sujeto, cuenta como tal, igual que `sem` en
+  Kethari: sale `sem vinok ka` y `ʔoka ʔasur mar wis` (ver la bitácora).
 - **"¿Cuántos ciclos esperarán ustedes?" en Kethari** se traduce, pero el interrogativo
   queda separado de su nombre (`kai ulesh lunesh tepime ka`), porque la regla
   `posicion_interrogativo = inicio` lo manda al principio de la frase.
@@ -869,7 +871,7 @@ Pares por autor:
 |-------|-------|---------|
 | P1 | 8 | Números en letras (hasta 9 999), sin tildes, mayúsculas y correcciones ortográficas ("lelgarán", "estrelas", "quremos") |
 | P2 | 10 | Tiempos (también "ir a + infinitivo"), negación, posesivos, sujeto omitido e interrogativos (qué, cuándo, dónde, cuántos, quién), el sujeto omitido con verbo transitivo ("¿vieron nuestras naves?") y "¿Cuándo llegó?", que sin tilde ni sujeto es 3.ª del pasado |
-| P3 | 12 | Números en base 6 y 10 y posesivos (8), y trampas que no deben traducirse: "Sí.", "Se" y "Sen" (no son formas de ser) y "¿Quién llegó?", que en Ozh el validador rechaza y no se transmite |
+| P3 | 12 | Números en base 6 y 10 y posesivos (8), y trampas que no deben traducirse ("Sí.", "Se" y "Sen": no son formas de ser), y "¿Quién llegó?", con el interrogativo como único sujeto en las dos lenguas |
 | P4 | 9 | Datos: semana 2 ("tierra" sin forma vigente en Kethari y la señal 9), números en letras en base 6 (26 y 100), lo que no se transmite (palabra desconocida, más de 9 999, pregunta vacía y el concepto de dos palabras "territorio reclamado") y posesivo plural en una pregunta |
 | Total | 39 (mínimo 30) | |
 
@@ -935,13 +937,14 @@ Se responde cruzando dos fechas que la BD ya guarda:
    la fecha *f* es la que cumple `vigente_desde <= f` y (`vigente_hasta` nulo o `> f`).
    `palabra` muestra esos intervalos y `retro --fecha` los aplica a una frase entera.
 
-Ejemplo real (BD limpia: `inicializar`, tres preguntas y luego `cargar` de la semana 2):
+Ejemplo real (BD limpia: `inicializar`, dos preguntas, `cargar` de la semana 2 y una tercera
+pregunta):
 
 ```
 $ axios historial
-#1  2026-11-24 20:01  ¿Cuándo llegan?  →  K: kom iresh vin ka | O: ʔasur mar oruvi wem
-#2  2026-11-24 20:01  ¿Cuántas nabes enviaron?  →  K: kai kumesh salok ka | O: ʔoka ʔadra mar gor wak
-#3  2026-11-24 20:01  no queremos tierra  →  K: — | O: ne lom zi ʔenka mak  [Kethari sin traducción: tierra: está en el léxico pero no tiene forma vigente en Kethari]
+#1  2026-12-02 16:35  ¿Cuándo llegan?  →  K: kom iresh vin ka | O: ʔasur mar oruvi wem
+#2  2026-12-02 16:35  ¿Cuántas nabes enviaron?  →  K: kai iresh kumesh salok ka | O: ʔoka ʔadra mar oruvi gor wak
+#3  2026-12-02 16:35  no queremos tierra  →  K: — | O: ne lom zi ʔenka mak  [Kethari sin traducción: tierra: está en el léxico pero no tiene forma vigente en Kethari]
 
 $ axios palabra teka
 Palabra: teka
@@ -950,8 +953,8 @@ Vigente:
   español: territorio reclamado  ·  kethari: teka  ·  ozh: —
 
 Versiones:
-  kethari: teka = tierra  [2026-11-24 → 2026-11-24]  (lexico_v0.7.txt)
-  kethari: teka = territorio reclamado  [2026-11-24 → vigente]  (senales_semana2.txt)
+  kethari: teka = tierra  [2026-12-02 → 2026-12-02]  (lexico_v0.7.txt)
+  kethari: teka = territorio reclamado  [2026-12-02 → vigente]  (senales_semana2.txt)
 
 Señales:
   día 8 kethari: iresh tekaesh nuthal
