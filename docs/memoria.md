@@ -719,7 +719,7 @@ Cómo cumple las tres condiciones de Axios:
 | Condición | Qué hace el pipeline |
 |---|---|
 | 1. Ninguna pregunta se pierde | Siempre devuelve un `RegistroPregunta`. Si una fase falla, el motivo dice cuál y en qué columna ("error léxico: columna 14: carácter no válido '$'") |
-| 2. No sale lo que no se puede volver a leer | Cada traducción pasa por su validador; si la rechaza queda marcada como rechazada y el motivo dice por qué |
+| 2. No sale lo que no se puede volver a leer | Cada traducción pasa por su validador; si la rechaza, esa lengua queda sin traducción (no se imprime ni se guarda) y el motivo dice por qué y qué se intentó; el intento queda en la traza |
 | 3. No se inventa nada | Si el generador retuvo alguna palabra sin respaldo, esa lengua queda sin traducción y el motivo explica la palabra. La otra lengua sale igual |
 
 Con `axios traducir "<pregunta>" --traza` se ve cada fase:
