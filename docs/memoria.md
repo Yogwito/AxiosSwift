@@ -865,3 +865,7 @@ Pares por autor:
 | Total | 17 de 30 | |
 
 ## Declaración de uso de IA
+
+### P3 (Traducción)
+
+Para mi parte usé Claude Code como asistente de programación. Me ayudó a leer lo que ya existía en el repositorio, a escribir el código y los tests. Las decisiones que el enunciado no resolvía (anir en Kethari, la partícula de Ozh y cómo retener las palabras sin traducción) las tomé yo entre las opciones que me presentó, y comprobé cada resultado con los tests y los validadores. El programa no usa IA ni red mientras se ejecuta.
