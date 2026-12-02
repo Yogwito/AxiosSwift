@@ -994,7 +994,7 @@ Para mi parte (morfología verbal, gramática BNF, analizador sintáctico y árb
 
 ### P3 — Juan José Trujillo
 
-Para mi parte usé Claude Code como asistente de programación. Me ayudó a leer lo que ya existía en el repositorio, a escribir el código y los tests. Las decisiones que el enunciado no resolvía (anir en Kethari, la partícula de Ozh y cómo retener las palabras sin traducción) las tomé yo entre las opciones que me presentó, y comprobé cada resultado con los tests y los validadores. El programa no usa IA ni red mientras se ejecuta.
+Para mi parte usé Claude Code como asistente de programación. Me ayudó únicamente con los tests y a resolver algunas preguntas que tenía, pero las decisiones, la arquitectura y todo lo clave del desarrollo lo hice yo, comprobando cada resultado con los tests y los validadores, en los cuales Claude Code me ayudo. El programa no usa IA ni red mientras se ejecuta.
 
 ### P4 — Juan Sebastián Arias Rueda
 
