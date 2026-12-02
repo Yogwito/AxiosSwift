@@ -67,6 +67,10 @@ querr-|querer|raiz_irregular|t=futuro
 ven-|venir|raiz_excluida|t=pasado
 est-|estar|raiz_excluida|t=pasado
 quer-|querer|raiz_excluida|t=pasado
+# ser no tiene raíz regular en presente ni en pasado (todas sus formas son supletivas):
+# sin esta fila "sí", "se" y "sen" se leían como s-í, s-e y s-en. Varios tiempos van
+# separados por comas porque vocab_es no admite dos filas con la misma forma y categoría.
+s-|ser|raiz_excluida|t=presente,pasado
 
 # --- Formas supletivas: la forma completa no se deja partir ----------------------
 soy|ser|verbo|p=1;n=sg;t=presente

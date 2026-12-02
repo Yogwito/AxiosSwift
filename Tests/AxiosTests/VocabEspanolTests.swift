@@ -83,16 +83,16 @@ final class VocabEspanolTests: XCTestCase {
         XCTAssertEqual(r.version, "0.7")
         XCTAssertEqual(r.errores, [])
         XCTAssertEqual(r.omitidas, 0)
-        XCTAssertEqual(r.nuevas, 116)
-        XCTAssertEqual(try bd.contarFilas("vocab_es"), 116)
+        XCTAssertEqual(r.nuevas, 117)
+        XCTAssertEqual(try bd.contarFilas("vocab_es"), 117)
     }
 
     func testRecargarVocabEsEsIdempotente() throws {
         let bd = try bdConVocabulario()
         let r = try bd.cargar(archivo: archivoDatos("vocab_es_v0.7.txt"))
         XCTAssertEqual(r.nuevas, 0)
-        XCTAssertEqual(r.omitidas, 116)
-        XCTAssertEqual(try bd.contarFilas("vocab_es"), 116)
+        XCTAssertEqual(r.omitidas, 117)
+        XCTAssertEqual(try bd.contarFilas("vocab_es"), 117)
     }
 
     func testEntradasEspanolIgnoraTildes() throws {
@@ -167,9 +167,12 @@ final class VocabEspanolTests: XCTestCase {
         let verbales = try filasDelArchivo().filter {
             ["verbo", "raiz_irregular", "raiz_excluida"].contains($0.categoria ?? "")
         }
-        XCTAssertEqual(verbales.count, 35)
+        XCTAssertEqual(verbales.count, 36)
         for fila in verbales {
-            XCTAssertNotNil(Tiempo(rawValue: fila.rasgos["t"] ?? ""), fila.forma)
+            // Una raíz puede valer para varios tiempos: "t=presente,pasado".
+            for t in (fila.rasgos["t"] ?? "").split(separator: ",", omittingEmptySubsequences: false) {
+                XCTAssertNotNil(Tiempo(rawValue: String(t)), fila.forma)
+            }
             for lema in fila.lemas {
                 XCTAssertTrue(esVerbo(lema), "\(fila.forma) → \(lema)")
             }
