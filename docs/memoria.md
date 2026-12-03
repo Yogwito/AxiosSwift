@@ -529,7 +529,12 @@ en cascada con su señal.
 
 **vocab_es.** Vocabulario español con lema, categoría y rasgos (por ejemplo persona,
 número y tiempo de un verbo conjugado). Lo usan el corrector ortográfico y el análisis
-morfológico para reconocer palabras de la pregunta.
+morfológico para reconocer palabras de la pregunta. `BaseDatos` la lee una sola vez y la
+guarda en memoria indexada por la clave sin tildes (`entradasEspanol`): la morfología y el
+corrector la consultan una vez por cada corte posible de cada palabra, y leer la tabla
+entera en cada consulta hacía que una palabra larga tardara minutos. El índice se descarta
+en cualquier escritura de `vocab_es` y al deshacer una transacción, así nunca muestra algo
+distinto de lo que hay en la BD.
 
 **pregunta.** Historial de traducciones: la pregunta original, su versión normalizada,
 las correcciones ortográficas aplicadas (JSON), el resultado en cada lengua, si cada
@@ -905,8 +910,10 @@ no escribe en la BD: siempre devuelve un `RegistroPregunta` (con traducciones o 
 motivo) y no lanza errores. Así:
 
 - no hay doble registro, porque solo hay un llamado a `registrar`;
-- se registran también la pregunta vacía (motivo "pregunta vacía", sin llegar al pipeline) y
-  las que fallan en cualquier fase;
+- se registran también la pregunta vacía (motivo "pregunta vacía", sin llegar al pipeline),
+  la de más de 500 caracteres sin contar los espacios de los extremos (`CLI.longitudMaxima`;
+  motivo "pregunta demasiado larga (N caracteres; máximo 500)", tampoco llega al pipeline;
+  la frase más larga del alcance ronda los 120) y las que fallan en cualquier fase;
 - el pipeline se puede probar sin BD de escritura y la CLI con un traductor falso.
 
 Lo prueban `CLITests.testConElPipelineCadaPreguntaSeRegistraUnaVez` (cuenta las filas
