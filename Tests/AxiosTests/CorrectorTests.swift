@@ -1,6 +1,23 @@
 import XCTest
 @testable import AxiosCore
 
+/// Lexicon que cuenta cuántas traducciones se le piden y delega todo en otro.
+private final class LexiconContador: Lexicon {
+    let base: Lexicon
+    var traducciones = 0
+
+    init(_ base: Lexicon) { self.base = base }
+
+    func traduccion(es: String, lengua: Lengua, en fecha: Date?) -> String? {
+        traducciones += 1
+        return base.traduccion(es: es, lengua: lengua, en: fecha)
+    }
+    func regla(_ clave: String, lengua: Lengua) -> String? { base.regla(clave, lengua: lengua) }
+    func vocabularioEspanol() -> Set<String> { base.vocabularioEspanol() }
+    func categoria(forma: String, lengua: Lengua) -> String? { base.categoria(forma: forma, lengua: lengua) }
+    func entradasEspanol(forma: String) -> [EntradaVocab] { base.entradasEspanol(forma: forma) }
+}
+
 final class CorrectorTests: XCTestCase {
     private func lexicos(_ texto: String) -> [Token] {
         guard case .success(let t) = AnalizadorLexico.analizar(texto) else {
@@ -91,6 +108,21 @@ final class CorrectorTests: XCTestCase {
         let inicio = Date()
         XCTAssertNil(corrector.correccion(de: String(repeating: "lleganx", count: 150)))
         XCTAssertLessThan(Date().timeIntervalSince(inicio), 2)
+    }
+
+    /// Tercer informe, R2: el vocabulario útil se filtraba de nuevo por cada palabra
+    /// desconocida. Ahora se calcula una vez por pregunta: con 5 desconocidas el corrector
+    /// casi no consulta más traducciones que con 1.
+    func testElVocabularioSeFiltraUnaVezPorPregunta() {
+        func consultas(_ frase: String) -> Int {
+            let contador = LexiconContador(bdConVocabularioEspanol)
+            _ = Corrector(lexicon: contador).corregir(lexicos(frase))
+            return contador.traducciones
+        }
+        let una = consultas("zzkq llegan")
+        let cinco = consultas("zzkq xqwv kkzq qxwz wvqx llegan")
+        XCTAssertGreaterThan(una, 0)
+        XCTAssertLessThan(cinco, una * 2, "una: \(una), cinco: \(cinco)")
     }
 
     func testUmbralSegunLaLongitud() {
