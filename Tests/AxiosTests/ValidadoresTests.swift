@@ -231,6 +231,21 @@ final class ValidadoresTests: XCTestCase {
         XCTAssertFalse(k("sem ombra ombra salok ka").valida)
     }
 
+    /// Informe de seguridad 3, R1: con posesivo en el sujeto ("sus naves quieren un
+    /// mensaje" → `ulesh kumesh ombra thal`) el pronombre se leía como sujeto suelto y
+    /// quedaban dos objetos, y el tope de sintagmas rechazaba una traducción correcta.
+    func testPosesivoEnElSujetoConObjetoEsValido() {
+        let r = k("ulesh kumesh ombra thal")
+        XCTAssertTrue(r.valida, r.motivo ?? "")
+        XCTAssertEqual(r.estructura, "[S ulesh kumesh] [O ombra] [V thal]")
+        XCTAssertEqual(k("anir kumesh ir vael dunok").estructura, "[S anir kumesh] [O ir vael] [V dunok]")
+        // Sin objeto detrás, el pronombre sigue siendo el sujeto por sí solo.
+        XCTAssertEqual(k("ulesh anir vael kor ka").estructura, "[S ulesh] [O anir vael] [V kor] [PREG]")
+        XCTAssertEqual(k("ir yorr mi ka").estructura, "[S ir] [O yorr] [V mi] [PREG]")
+        // Y lo que sobra de verdad se sigue rechazando.
+        XCTAssertFalse(k("ulesh kumesh ombra ombra thal").valida)
+    }
+
     func testOzhComoMuchoSujetoYObjeto() {
         XCTAssertTrue(o("ʔoka dra zi ʔenka vesh").valida)
         let r = o("sur zi gor gor gor")
