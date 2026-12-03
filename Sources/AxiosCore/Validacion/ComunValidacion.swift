@@ -69,10 +69,17 @@ struct Cifras {
 
     /// Máximo de cifras de un número: el valor debe ser menor que base^6.
     static let maximoCifras = 6
+    /// Bases que se pueden escribir: las cifras son las palabras de "0" a "9", así que
+    /// una base mayor que 10 no tendría con qué escribir sus cifras. Una regla "base"
+    /// fuera de este rango se trata como si faltara (informe de seguridad 2, A2: con -5 o
+    /// 99999999999 el programa se caía).
+    static let basesValidas = 2...10
 
     init(lexicon: Lexicon, lengua: Lengua) {
         self.lengua = lengua
-        base = valorRegla(lexicon, "base", lengua).flatMap { Int($0) }
+        base = valorRegla(lexicon, "base", lengua)
+            .flatMap { Int($0) }
+            .flatMap { Cifras.basesValidas.contains($0) ? $0 : nil }
         separador = valorRegla(lexicon, "separador_numero", lengua)
         var valores: [String: Int] = [:]
         if let base {
@@ -95,9 +102,21 @@ struct Cifras {
     /// Valor del número escrito en `token`; error con la columna de la cifra inválida.
     func valor(de token: Token) throws -> Int {
         guard let base else {
-            throw ErrorValidacion(motivo: "falta la regla 'base' de \(lengua.nombre)", columna: token.columna)
+            throw ErrorValidacion(
+                motivo: "falta la regla 'base' de \(lengua.nombre) o no está entre "
+                    + "\(Cifras.basesValidas.lowerBound) y \(Cifras.basesValidas.upperBound)",
+                columna: token.columna
+            )
         }
         let partes = separador.map { token.texto.components(separatedBy: $0) } ?? [token.texto]
+        // Se cuentan las cifras antes de calcular: con 31 cifras el valor desbordaba Int
+        // y el programa se caía (informe de seguridad 2, C2).
+        guard partes.count <= Cifras.maximoCifras else {
+            throw ErrorValidacion(
+                motivo: "número con demasiadas cifras (\(partes.count); máximo \(Cifras.maximoCifras))",
+                columna: token.columna
+            )
+        }
         var valor = 0
         var desplazamiento = 0
         for parte in partes {
@@ -139,9 +158,20 @@ struct Cursor {
 }
 
 /// Tokeniza y ejecuta el analizador; convierte cualquier error en `ResultadoValidacion`.
+/// Ninguna frase que escribe el generador se acerca a este tamaño. Sin límite, una frase
+/// de 16 KB tardaba segundos en validarse (informe de seguridad 2, N5). Es el mismo
+/// tope que la CLI pone a las preguntas.
+let maximoCaracteresFrase = 500
+
 func validar(
     _ s: String, analizar: (inout Cursor) throws -> String
 ) -> ResultadoValidacion {
+    guard s.count <= maximoCaracteresFrase else {
+        return .error(
+            "frase demasiado larga (\(s.count) caracteres; máximo \(maximoCaracteresFrase))",
+            columna: maximoCaracteresFrase + 1
+        )
+    }
     switch TokenizadorAlien.tokenizar(s) {
     case .failure(let e):
         return .error(e.motivo, columna: e.columna)

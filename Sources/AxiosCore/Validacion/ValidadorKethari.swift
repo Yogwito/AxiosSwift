@@ -93,8 +93,17 @@ private struct AnalizadorKethari {
             partes.append(interrogativoEsSujeto ? "[S \(interrogativo)]" : "[INT \(interrogativo)]")
         }
 
+        // Como mucho un sujeto y un objeto: es lo que escribe el generador. Si el
+        // interrogativo es el sujeto, solo cabe el objeto (informe de seguridad 2, N5).
+        let maximoSintagmas = interrogativoEsSujeto ? 1 : 2
         var sintagmas = 0
         while !c.alFinal && !esVerbo(c.actual) {
+            guard sintagmas < maximoSintagmas else {
+                throw ErrorValidacion(
+                    motivo: "sobra un sintagma nominal: antes del verbo solo caben el sujeto y un objeto",
+                    columna: c.actual.columna
+                )
+            }
             let haySujeto = interrogativoEsSujeto || sintagmas > 0
             let texto = try sn(&c, haySujeto: haySujeto)
             partes.append("[\(haySujeto ? "O" : "S") \(texto)]")
