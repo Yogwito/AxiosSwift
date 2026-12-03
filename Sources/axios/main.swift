@@ -8,8 +8,10 @@ let rutaBD: String
 if let variable = ProcessInfo.processInfo.environment["AXIOS_DB"], !variable.isEmpty {
     rutaBD = variable
 } else {
-    rutaBD = directorioActual.appendingPathComponent("axios.db")
-        .withUnsafeFileSystemRepresentation { String(cString: $0!) }
+    // Sin desempaquetado forzado: si la ruta no tiene representación en el sistema de
+    // archivos, se usa la ruta tal cual (informe de seguridad 2, B6).
+    let url = directorioActual.appendingPathComponent("axios.db")
+    rutaBD = url.withUnsafeFileSystemRepresentation { $0.map { String(cString: $0) } } ?? url.path
 }
 
 let bd: BaseDatos
@@ -31,4 +33,7 @@ let cli = CLI(
     bd: bd, traductor: Pipeline.traducir,
     raizDatos: directorioActual.appendingPathComponent("data", isDirectory: true)
 )
-print(cli.ejecutar(Array(CommandLine.arguments.dropFirst())))
+// Código de salida 1 si la orden falló (informe de seguridad 2, B3).
+let resultado = cli.ejecutarConCodigo(Array(CommandLine.arguments.dropFirst()))
+print(resultado.salida)
+exit(resultado.codigo)

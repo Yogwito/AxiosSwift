@@ -426,4 +426,51 @@ final class CLITests: XCTestCase {
         XCTAssertTrue(cli.ejecutar(["historial", "desde", "2026-13-45"]).hasPrefix("Fecha no válida"))
         XCTAssertEqual(cli.ejecutar(["historial", "hasta", "2026-01-01"]), "Uso: historial [desde AAAA-MM-DD]")
     }
+
+    // MARK: - Robustez (informe de seguridad 2: B2, B3)
+
+    /// B2: el formateador aceptaba "26-1-1" (año 26) y " 2026-12-03". La fecha debe
+    /// tener exactamente la forma AAAA-MM-DD y existir.
+    func testFechasMalFormadasSeRechazan() throws {
+        let (cli, _) = try nuevaCLI()
+        for fecha in ["26-1-1", " 2026-12-03", "2026-12-03 ", "2026-1-1", "2026-02-30", "02026-12-03", "2026/12/03"] {
+            let h = cli.ejecutar(["historial", "desde", fecha])
+            XCTAssertTrue(h.hasPrefix("Fecha no válida"), "historial \(fecha): \(h)")
+            let r = cli.ejecutar(["retro", "kethari", "iresh kumesh vinok", "--fecha", fecha])
+            XCTAssertTrue(r.hasPrefix("Fecha no válida"), "retro \(fecha): \(r)")
+        }
+        XCTAssertEqual(cli.ejecutar(["historial", "desde", "2026-12-03"]), "No hay preguntas registradas.")
+    }
+
+    /// B3: la CLI salía siempre con código 0. Ahora un error de uso, una orden
+    /// desconocida o un archivo que no se puede cargar dan código 1.
+    func testCodigoDeSalida() throws {
+        let (cli, _) = try nuevaCLI()
+        let inexistente = rutaSistema(FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+
+        XCTAssertEqual(cli.ejecutarConCodigo(["ayuda"]).codigo, 0)
+        XCTAssertEqual(cli.ejecutarConCodigo([]).codigo, 0)
+        XCTAssertEqual(cli.ejecutarConCodigo(["foo"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["cargar"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["cargar", inexistente]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["historial", "desde", "ayer"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["validar"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["palabra"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["historial"]).codigo, 0)
+        // Una pregunta sin traducción o una frase inválida son respuestas, no errores.
+        XCTAssertEqual(cli.ejecutarConCodigo(["traducir", "cuando llegan"]).codigo, 0)
+        XCTAssertEqual(cli.ejecutarConCodigo(["validar", "kethari", "vin kum"]).codigo, 0)
+        // El texto es el mismo que devuelve ejecutar.
+        XCTAssertEqual(cli.ejecutarConCodigo(["foo"]).salida, cli.ejecutar(["foo"]))
+    }
+
+    func testCargarArchivoBinarioDaCodigoDeError() throws {
+        let (cli, _) = try nuevaCLI()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".bin")
+        try Data([0xFF, 0xFE, 0x00, 0xC3, 0x28]).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let r = cli.ejecutarConCodigo(["cargar", rutaSistema(url)])
+        XCTAssertEqual(r.codigo, 1, r.salida)
+        XCTAssertTrue(r.salida.hasPrefix("Error al cargar"), r.salida)
+    }
 }

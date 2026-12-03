@@ -56,6 +56,17 @@ final class PipelineTests: XCTestCase {
 
     // MARK: - Siempre hay respuesta (condición 1)
 
+    /// B6 (informe de seguridad 2): "navës" se traducía como "naves" sin avisar.
+    func testDieresisFueraDeLaUNoSeTraduceEnSilencio() throws {
+        let r = traducir("las navës llegan", bd: try bdCompleta()).registro
+        XCTAssertNil(r.kethari)
+        XCTAssertNil(r.ozh)
+        XCTAssertEqual(r.motivo, "error léxico: columna 8: carácter no válido 'ë'")
+        // La ü sí es del español: no es un error léxico (pingüino no está en el manual).
+        let u = traducir("PINGÜINO", bd: try bdCompleta()).registro.motivo ?? ""
+        XCTAssertFalse(u.contains("léxico"), u)
+    }
+
     func testErrorLexicoSeRegistraConSuColumna() throws {
         let (r, traza) = traducir("¿Llegan naves$?", bd: try bdCompleta())
         XCTAssertNil(r.kethari)
