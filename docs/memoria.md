@@ -110,7 +110,8 @@ función tiene cada sintagma y cómo se llena el árbol.
 - **R6. Lecturas ambiguas de la morfología.** Primero se quedan las lecturas del verbo
   que concuerdan con el sujeto (explícito o interrogativo); si queda más de una, se usa la
   primera en el orden de los datos ("enviamos" → presente). Si ninguna concuerda, es un
-  error de concordancia con su columna. Con los posesivos igual: "su" → primer candidato.
+  error de concordancia con su columna. Con los posesivos igual: "su" → primer candidato
+  de `vocab_es`, que es *ustedes* (ver R11).
   Sin tildes "llego" es "llego" (1.ª del presente) o "llegó" (3.ª del pasado), y lo mismo
   "envio", "hablo", "escucho", "espero" y "visito": la fila de `-ó` va antes que la de
   `-o` en `vocab_es`, así que sin sujeto se lee la 3.ª persona del pasado ("¿Cuándo
@@ -131,7 +132,12 @@ función tiene cada sintagma y cómo se llena el árbol.
 - **R10. Negación.** `NEG` delante del verbo da polaridad negativa, también delante del
   futuro con "ir a" ("no van a llegar").
 - **R11. Posesivos.** El poseedor es el pronombre del lema del posesivo ("nuestro" →
-  *nosotros*), con la persona y el número de la fila de ese pronombre.
+  *nosotros*), con la persona y el número de la fila de ese pronombre. "su" y "sus"
+  tienen varios poseedores posibles (`su|ustedes,él,ellos,usted`) y la frase no dice
+  cuál; se usa el primero, *ustedes*, porque todas las preguntas van dirigidas a los
+  alienígenas: "Queremos su planeta" → `anir ulesh vael thal` / `lom zi ʔenka thüm shavi`.
+  Para hablar de un tercero hay que nombrarlo ("el planeta de ellos" queda fuera del
+  alcance de la BNF) o reordenar los candidatos en los datos, sin recompilar.
 - **R12. Palabras que coinciden sin tildes.** Las claves no tienen tildes, así que "el" y
   "él", "tu" y "tú" son la misma palabra. Si el token siguiente es `NUM` o `SUST`, es
   `ART` o `POS`; si no, es `PRON` ("el mensaje" / "¿Es él…?"). Si una palabra tiene
@@ -239,7 +245,8 @@ clases de caracteres de Unicode.
 | `cu´ando` | acento suelto de otro teclado: se quita sin separar | `cuando` |
 | `¿¿llegan???` | signos de pregunta repetidos cuentan como uno | `¿llegan?` |
 | `¡Queremos paz!`, `naves,llegan.` | otra puntuación separa palabras | `queremos paz`, `naves llegan` |
-| `9.999 naves` | entre dos cifras, la puntuación es separador de miles | `9999 naves` |
+| `9.999 naves` | un punto con exactamente tres cifras detrás es separador de miles | `9999 naves` |
+| `1,5 naves`, `3.14`, `3-4`, `-5` | cualquier otro signo pegado a un número se deja; lo rechaza el analizador léxico, nunca se adivina otra cantidad | `1,5 naves` |
 | `  cuando \t llegan ` | un solo espacio entre palabras, sin espacios en los extremos | `cuando llegan` |
 | `nave$` | un símbolo que no es puntuación se deja; lo rechaza el analizador léxico | `nave$` |
 
@@ -345,8 +352,15 @@ corregir(palabra):
   ese final: "lelgaron" termina en "-aron", así que se prueba "llegaron" (llegar + -aron),
   y gana con distancia 2.
 - **Umbral según la longitud:** dos cambios en una palabra corta ya la convierten en otra.
-  Por eso "tienen" (6 letras, "tener" no está en los datos) no se cambia por "venen"
-  (distancia 2): se deja igual y el sintáctico la rechaza como desconocida.
+  Por eso "tienen" (6 letras) no se cambia por "venen" (distancia 2).
+- **Palabras reales que el manual no traduce:** Levenshtein no distingue un error de una
+  palabra correcta que el sistema no conoce, y "llevan" se cambiaba por "llegan". El archivo
+  `data/espanol_sin_traduccion_v0.7.txt` (formato `vocab_es`) declara palabras frecuentes sin
+  traducción: verbos como llevar, dar o tener (con sus formas irregulares) y palabras como
+  "de", "del" o "en". El corrector las reconoce y no las toca; un verbo llega al generador,
+  que explica que no tiene traducción, y las demás dan "palabra desconocida".
+- **Límite de tamaño:** las palabras de más de 30 letras no se intentan corregir y solo se
+  prueban finales de hasta 6 letras; sin eso, una palabra de 1.000 letras tardaba minutos.
 - **No altera palabras válidas:** antes de buscar candidatas se pregunta a
   `Morfologia.reconoce`, así "vendrán", "fue" o "enviaron" no se tocan.
 - **Si no sabe, no cambia nada:** una palabra muy distinta o con dos candidatas a la
@@ -733,7 +747,7 @@ Cómo cumple las tres condiciones de Axios:
 
 | Condición | Qué hace el pipeline |
 |---|---|
-| 1. Ninguna pregunta se pierde | Siempre devuelve un `RegistroPregunta`. Si una fase falla, el motivo dice cuál y en qué columna ("error léxico: columna 14: carácter no válido '$'") |
+| 1. Ninguna pregunta se pierde | Siempre devuelve un `RegistroPregunta`. Si una fase falla, el motivo dice cuál y en qué columna ("error léxico: columna 14: carácter no válido '$'"). Una pregunta de más de 40 palabras o con una palabra de más de 30 letras se responde enseguida con ese motivo, en vez de tardar minutos |
 | 2. No sale lo que no se puede volver a leer | Cada traducción pasa por su validador; si la rechaza, esa lengua queda sin traducción (no se imprime ni se guarda) y el motivo dice por qué y qué se intentó; el intento queda en la traza |
 | 3. No se inventa nada | Si el generador retuvo alguna palabra sin respaldo, esa lengua queda sin traducción y el motivo explica la palabra. La otra lengua sale igual |
 

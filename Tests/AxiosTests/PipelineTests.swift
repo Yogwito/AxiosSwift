@@ -5,7 +5,10 @@ import XCTest
 final class PipelineTests: XCTestCase {
     private func bdCompleta() throws -> BaseDatos {
         let bd = try BaseDatos(ruta: ":memory:")
-        for archivo in ["lexico_v0.7.txt", "reglas_v0.7.txt", "vocab_es_v0.7.txt", "numeros_es_v0.7.txt"] {
+        for archivo in [
+            "lexico_v0.7.txt", "reglas_v0.7.txt", "vocab_es_v0.7.txt", "numeros_es_v0.7.txt",
+            "espanol_sin_traduccion_v0.7.txt",
+        ] {
             _ = try bd.cargar(archivo: archivoDatos(archivo))
         }
         return bd
@@ -65,6 +68,70 @@ final class PipelineTests: XCTestCase {
         let r = traducir("xyzqw llegan", bd: try bdCompleta()).registro
         XCTAssertNil(r.kethari)
         XCTAssertTrue(r.motivo?.hasPrefix("error sintáctico: columna 1:") == true, r.motivo ?? "")
+    }
+
+    /// Informe de seguridad A1: "1,5 naves" se transmitía como 15, "3.14" como 314 y "-5" como 5.
+    func testDecimalesYNegativosNoSeTransmitenComoOtraCantidad() throws {
+        let bd = try bdCompleta()
+        for (pregunta, columna) in [("Llegaron 1,5 naves", 11), ("-5 naves llegan", 1), ("3.14 naves llegan", 2)] {
+            let r = traducir(pregunta, bd: bd).registro
+            XCTAssertNil(r.kethari, pregunta)
+            XCTAssertNil(r.ozh, pregunta)
+            XCTAssertTrue(r.motivo?.hasPrefix("error léxico: columna \(columna):") == true, "\(pregunta): \(r.motivo ?? "")")
+        }
+        XCTAssertEqual(traducir("Llegaron 2.015 naves", bd: bd).registro.kethari, "ti-sel-ti-pai-pai kumesh vinok")
+    }
+
+    /// Informe de seguridad C1: entradas muy largas colgaban el traductor y la pregunta no
+    /// quedaba registrada. Ahora se responde enseguida con el motivo.
+    func testPreguntaDemasiadoLargaRespondeEnseguida() throws {
+        let bd = try bdCompleta()
+        let inicio = Date()
+        let r = traducir(Array(repeating: "naves", count: 5_000).joined(separator: " "), bd: bd).registro
+        XCTAssertLessThan(Date().timeIntervalSince(inicio), 5)
+        XCTAssertNil(r.kethari)
+        XCTAssertTrue(r.motivo?.hasPrefix("pregunta demasiado larga: 5000 palabras") == true, r.motivo ?? "")
+    }
+
+    func testPalabraDemasiadoLargaRespondeEnseguida() throws {
+        let bd = try bdCompleta()
+        let inicio = Date()
+        let r = traducir(String(repeating: "a", count: 2_000) + " llegan", bd: bd).registro
+        XCTAssertLessThan(Date().timeIntervalSince(inicio), 5)
+        XCTAssertNil(r.kethari)
+        XCTAssertTrue(r.motivo?.hasPrefix("palabra demasiado larga en la columna 1") == true, r.motivo ?? "")
+    }
+
+    /// Informe de seguridad M3: el corrector cambiaba palabras reales que el manual no
+    /// traduce ("llevan" → "llegan") y se transmitía otro mensaje. Ahora se reconocen y
+    /// la pregunta no sale, con un motivo que dice qué palabra no tiene traducción.
+    func testPalabrasRealesSinTraduccionNoSeCambianPorOtras() throws {
+        let bd = try bdCompleta()
+
+        let llevan = traducir("Las naves no llevan agua", bd: bd).registro
+        XCTAssertTrue(llevan.correcciones.isEmpty, "\(llevan.correcciones)")
+        XCTAssertNil(llevan.kethari)
+        XCTAssertNil(llevan.ozh)
+        XCTAssertTrue(llevan.motivo?.contains("llevar") == true, llevan.motivo ?? "")
+
+        let tienen = traducir("¿Tienen agua?", bd: bd).registro
+        XCTAssertTrue(tienen.correcciones.isEmpty, "\(tienen.correcciones)")
+        XCTAssertNil(tienen.kethari)
+        XCTAssertTrue(tienen.motivo?.contains("tener") == true, tienen.motivo ?? "")
+
+        // Antes "del" se corregía a "el". Ahora no se toca y la frase no se transmite.
+        let del = traducir("Las naves de la estrella del planeta llegan", bd: bd).registro
+        XCTAssertTrue(del.correcciones.isEmpty, "\(del.correcciones)")
+        XCTAssertNil(del.kethari)
+        XCTAssertNil(del.ozh)
+        XCTAssertTrue(del.motivo?.contains("palabra desconocida") == true, del.motivo ?? "")
+    }
+
+    func testLosErroresDeEscrituraSeSiguenCorrigiendo() throws {
+        let bd = try bdCompleta()
+        XCTAssertEqual(traducir("¿Cuándo llegarán nuestras cinco nabes?", bd: bd).registro.correcciones,
+                       [Correccion(original: "nabes", corregida: "naves", distancia: 1)])
+        XCTAssertEqual(traducir("NO QUREMOS AGUA", bd: bd).registro.kethari, "anir dahl nuthal")
     }
 
     // MARK: - No se inventa nada (condición 3)
