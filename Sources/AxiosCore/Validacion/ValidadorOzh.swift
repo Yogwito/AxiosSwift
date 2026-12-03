@@ -86,14 +86,31 @@ private struct AnalizadorOzh {
         partes.append("[V \(v.texto)]")
         partes.append("[P \(try particula(&c))]")
 
+        // Como mucho un sujeto y un objeto: es lo que escribe el generador (informe de
+        // seguridad 2, N5).
         var sintagmas: [String] = []
+        var columnaSegundo: Int?
         while !c.alFinal && !esInterrogativo(c.actual) {
+            guard sintagmas.count < 2 else {
+                throw ErrorValidacion(
+                    motivo: "sobra un sintagma nominal: después de la partícula solo caben el sujeto y un objeto",
+                    columna: c.actual.columna
+                )
+            }
+            if sintagmas.count == 1 { columnaSegundo = c.actual.columna }
             sintagmas.append(try sn(&c))
         }
         // Un interrogativo sujeto ("¿quién llegó?" → ʔoka ʔasur mar wis) es el sujeto: no
         // hace falta otro SN. Las demás reglas del interrogativo se comprueban abajo.
         let siguienteEsInterrogativoSujeto = esInterrogativo(c.actual)
             && interrogativosSujeto.contains(c.actual.texto)
+        // Con el interrogativo de sujeto, los SN son objetos: solo cabe uno.
+        if siguienteEsInterrogativoSujeto, sintagmas.count > 1, let columnaSegundo {
+            throw ErrorValidacion(
+                motivo: "sobra un sintagma nominal: con '\(c.actual.texto)' de sujeto solo cabe un objeto",
+                columna: columnaSegundo
+            )
+        }
         if sintagmas.isEmpty && !siguienteEsInterrogativoSujeto {
             throw ErrorValidacion(
                 motivo: "falta el sujeto: después de la partícula debe haber al menos un sintagma nominal",
