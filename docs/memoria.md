@@ -260,6 +260,7 @@ clases de caracteres de Unicode.
 | `¿Cuándo vendrán?` | sin tildes; "¿" y "?" se conservan | `¿cuando vendran?` |
 | `AÑO` | la ñ se conserva (es otra letra) | `año` |
 | `cu´ando` | acento suelto de otro teclado: se quita sin separar | `cuando` |
+| `pingüino`, `navës` | la diéresis solo se quita de la u; en otra letra se deja y la rechaza el analizador léxico con su columna | `pinguino`, `navës` |
 | `¿¿llegan???` | signos de pregunta repetidos cuentan como uno | `¿llegan?` |
 | `¡Queremos paz!`, `naves,llegan.` | otra puntuación separa palabras | `queremos paz`, `naves llegan` |
 | `9.999 naves` | un punto con exactamente tres cifras detrás es separador de miles | `9999 naves` |
@@ -650,7 +651,11 @@ Restricciones que se comprueban además de la gramática:
 - Cada cifra debe existir en Kethari y el valor debe ser menor que base^6.
 - El verbo va al final; solo puede seguirle la `<preg>`.
 - Un pronombre seguido de un nombre es poseedor + nombre cuando ya hay sujeto; si es el
-  primer sintagma, el pronombre es el sujeto (`ir yorr mi ka` → `[S ir] [O yorr]`).
+  primer sintagma, el pronombre es el sujeto (`ir yorr mi ka` → `[S ir] [O yorr]`), salvo
+  que así sobre un sintagma: entonces es el poseedor del sujeto (`ulesh kumesh ombra thal`
+  → `[S ulesh kumesh] [O ombra]`, "sus naves quieren un mensaje").
+- Antes del verbo caben como mucho el sujeto y un objeto (solo el objeto si el
+  interrogativo es el sujeto).
 
 Análisis de afijos: primero se busca la palabra completa en el léxico (así los pronombres
 plurales, que el manual define como palabras propias, no se confunden con raíz + plural);
@@ -954,7 +959,8 @@ motivo) y no lanza errores. Así:
 - no hay doble registro, porque solo hay un llamado a `registrar`;
 - se registran también la pregunta vacía (motivo "pregunta vacía", sin llegar al pipeline),
   la de más de 500 caracteres sin contar los espacios de los extremos (`CLI.longitudMaxima`;
-  motivo "pregunta demasiado larga (N caracteres; máximo 500)", tampoco llega al pipeline;
+  motivo "pregunta demasiado larga (N caracteres; máximo 500)", tampoco llega al pipeline
+  y deja la fase `[limite]` en la traza, como los límites del pipeline;
   la frase más larga del alcance ronda los 120) y las que fallan en cualquier fase;
 - el pipeline se puede probar sin BD de escritura y la CLI con un traductor falso.
 
@@ -966,7 +972,14 @@ después de cada pregunta, incluidas las que fallan) y `testTraducirVacioSeRegis
 `pregunta.fecha` se guarda como instante (segundos desde 1970, sin zona). La CLI recibe la
 zona horaria en su `init` (`TimeZone.current` en el programa, UTC fija en los tests) y la usa
 para leer `desde AAAA-MM-DD` (el inicio de ese día en esa zona) y para mostrar las fechas.
-Una fecha mal escrita ("ayer", "2026-13-45") se rechaza con un mensaje, no se adivina.
+Una fecha mal escrita ("ayer", "2026-13-45", "26-1-1", "2026-1-5") se rechaza con un mensaje,
+no se adivina: tiene que ser exactamente `AAAA-MM-DD` y un día que exista. Lo mismo vale
+para `retro --fecha`.
+
+**Código de salida.** El programa termina con 0 si la orden se hizo (también cuando una
+frase es inválida o una pregunta no se pudo traducir: eso es una respuesta) y con 1 si la
+orden falló: orden desconocida, uso incorrecto, fecha mal escrita, archivo que no se pudo
+cargar o error al registrar. Así un script sabe si algo salió mal.
 
 ### Base de datos: `AXIOS_DB`
 
