@@ -213,6 +213,20 @@ final class PipelineTests: XCTestCase {
         XCTAssertEqual(ozh?.salida, "ʔoka ʔasur mar wis", "el intento queda en la traza")
     }
 
+    /// Informe de seguridad 3, R1: estas preguntas dejaron de salir en Kethari porque el
+    /// validador no leía bien el posesivo del sujeto cuando además hay objeto.
+    func testPosesivoEnElSujetoConObjetoSaleEnKethari() throws {
+        let bd = try bdCompleta()
+        for pregunta in [
+            "Sus naves quieren un mensaje", "Mis naves esperan la paz",
+            "Tu nave envió un mensaje", "Nuestras naves vieron su planeta",
+        ] {
+            let r = traducir(pregunta, bd: bd).registro
+            XCTAssertNotNil(r.kethari, "\(pregunta): \(r.motivo ?? "")")
+            XCTAssertTrue(r.validaK, pregunta)
+        }
+    }
+
     // MARK: - Traza
 
     func testTrazaTieneTodasLasFasesEnOrden() throws {
