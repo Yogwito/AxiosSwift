@@ -190,8 +190,11 @@ case .failure(let error):   print(error.texto())   // "columna 10: palabra desco
 
 Cada no terminal es una función con el mismo nombre y su regla BNF en el comentario. El
 análisis no retrocede: cada función mira el token actual (y en R12 el siguiente) para
-decidir qué alternativa seguir. Antes de empezar, `entrada()` comprueba que todas las
-palabras tengan alguna categoría; la primera que no, es un error con su columna.
+decidir qué alternativa seguir. Antes de empezar se comprueba que todas las palabras
+tengan alguna categoría; la primera que no, es un error con su columna. El parser
+clasifica las palabras en orden y **para en la primera desconocida** (fallo rápido): las
+que van detrás no se analizan, porque el error ya está decidido y clasificar una entrada
+larga entera costaba minutos.
 
 Los no terminales devuelven estructuras intermedias (`SNAnalizado`, `VerboAnalizado`…)
 que conservan el token y los datos de concordancia, y al final `construir` aplica las
@@ -233,8 +236,8 @@ Cada paso de P2 agrega una fase a la traza (`axios traducir "…" --traza`):
 
 | Fase | Qué muestra |
 |---|---|
-| `morfologia` | Las lecturas de cada palabra: verbo con sus rasgos (todas si es ambigua, separadas por "/"), `inf` si es infinitivo, `+pl` si es un sustantivo en plural, "—" si no tiene ninguna |
-| `clasificacion` | Los terminales de la BNF de cada token; una palabra ambigua muestra todas sus categorías ("el PRON/ART") y una sin categoría, "desconocida" |
+| `morfologia` | Las lecturas de cada palabra: verbo con sus rasgos (todas si es ambigua, separadas por "/"), `inf` si es infinitivo, `+pl` si es un sustantivo en plural, "—" si no tiene ninguna, y "sin analizar" si va detrás de la primera palabra desconocida |
+| `clasificacion` | Los terminales de la BNF de cada token; una palabra ambigua muestra todas sus categorías ("el PRON/ART"), una sin categoría "desconocida" y una que va detrás de la primera desconocida "sin analizar" |
 | `sintaxis` | El recorrido: cada no terminal visitado con el token donde empezó. Es la derivación por la BNF; si hay un error, termina en el no terminal donde falló |
 | `arbol` | `Oracion.texto()`, o `error · columna N: motivo` |
 

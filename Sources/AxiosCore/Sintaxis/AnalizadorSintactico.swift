@@ -76,24 +76,30 @@ public struct AnalizadorSintactico {
 // MARK: - Texto de las fases
 
 extension Parser {
-    /// Lo que la morfología dijo de cada palabra (sin volver a analizarla).
+    /// Lo que la morfología dijo de cada palabra (sin volver a analizarla). Las que van
+    /// detrás de la primera desconocida no se analizaron: "sin analizar".
     func textoMorfologia() -> String {
-        let etiquetas = tokens.indices.compactMap { i -> AnalisisToken? in
+        tokens.indices.compactMap { i -> String? in
             guard tokens[i].tipo == .palabra else { return nil }
+            if sinAnalizar(i) { return "\(tokens[i].texto): \(Parser.textoSinAnalizar)" }
             let c = clases[i]
-            return AnalisisToken(token: tokens[i], verbos: c.verbos, infinitivo: c.infinitivo, nominales: c.nominales)
-        }
-        return Morfologia.texto(etiquetas)
+            let etiqueta = AnalisisToken(token: tokens[i], verbos: c.verbos, infinitivo: c.infinitivo, nominales: c.nominales)
+            return Morfologia.texto([etiqueta])
+        }.joined(separator: " | ")
     }
+
+    static let textoSinAnalizar = "sin analizar"
 
     /// Los terminales de la BNF de cada token: "el ART/PRON", "15 NUM", "FIN".
     func textoClasificacion() -> String {
-        zip(tokens, clases).map { token, c in
+        tokens.indices.map { i in
+            let (token, c) = (tokens[i], clases[i])
             switch token.tipo {
             case .fin: return "FIN"
             case .interrogacion: return "\(token.texto) SIGNO"
             case .numero: return "\(token.texto) NUM"
             case .palabra:
+                if sinAnalizar(i) { return "\(token.texto) \(Parser.textoSinAnalizar)" }
                 var categorias: [String] = []
                 if c.interrogativo != nil { categorias.append("INTERROG") }
                 if c.pronombre != nil { categorias.append("PRON") }

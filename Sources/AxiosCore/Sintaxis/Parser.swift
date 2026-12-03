@@ -9,6 +9,10 @@ import Foundation
 final class Parser {
     let tokens: [Token]
     let clases: [ClaseToken]
+    /// Índice de la primera palabra que no tiene ninguna categoría, si la hay. Las
+    /// palabras que van detrás no se clasifican (quedan con `ClaseToken()`): el análisis
+    /// va a fallar ahí de todos modos, y clasificar una entrada larga entera costaba minutos.
+    let primeraDesconocida: Int?
     let clasificador: Clasificador
     private(set) var posicion = 0
     /// No terminales visitados, en orden, con el token donde empezó cada uno:
@@ -27,9 +31,30 @@ final class Parser {
             tokens.append(Token(tipo: .fin, texto: "", linea: ultimo?.linea ?? 1, columna: columna))
         }
         let clasificador = Clasificador(lexicon: lexicon)
+        // Se clasifica en orden y se para en la primera palabra desconocida (fallo rápido).
+        var clases: [ClaseToken] = []
+        var primeraDesconocida: Int?
+        for token in tokens {
+            guard primeraDesconocida == nil else {
+                clases.append(ClaseToken())
+                continue
+            }
+            let clase = clasificador.clasificar(token)
+            if token.tipo == .palabra && !clase.esConocida {
+                primeraDesconocida = clases.count
+            }
+            clases.append(clase)
+        }
         self.tokens = tokens
-        self.clases = tokens.map(clasificador.clasificar)
+        self.clases = clases
+        self.primeraDesconocida = primeraDesconocida
         self.clasificador = clasificador
+    }
+
+    /// La palabra `i` quedó sin clasificar por ir detrás de la primera desconocida.
+    func sinAnalizar(_ i: Int) -> Bool {
+        guard let primeraDesconocida else { return false }
+        return i > primeraDesconocida && tokens[i].tipo == .palabra
     }
 
     // MARK: - Cursor
