@@ -62,6 +62,10 @@ Los datos se guardan en `axios.db`, en la carpeta desde donde se ejecuta el prog
 variable `AXIOS_DB` permite usar otro archivo; para empezar de cero basta con borrarlo y
 volver a `inicializar`.
 
+**Si cambian los archivos de `data/`** (por ejemplo, al actualizar el repositorio), hay que
+borrar la base de datos y volver a `inicializar`: una base de datos ya creada no vuelve a cargar
+las filas de vocabulario que ya tenía, aunque hayan cambiado.
+
 ## Cómo funciona
 
 La pregunta pasa por varias fases, una detrás de otra:
