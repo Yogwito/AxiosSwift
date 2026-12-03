@@ -139,12 +139,14 @@ ellos|ellos|pronombre|p=3;n=pl
 ellas|ellas|pronombre|p=3;n=pl
 
 # --- Posesivos: el lema es el pronombre del poseedor; n es el número del nombre ---
+# "su"/"sus" tienen varios poseedores posibles y sin contexto se usa el primero (R6).
+# Va primero "ustedes" porque todas las preguntas van dirigidas a los alienígenas.
 mi|yo|posesivo|n=sg
 mis|yo|posesivo|n=pl
 tu|tú|posesivo|n=sg
 tus|tú|posesivo|n=pl
-su|él,ellos,usted,ustedes|posesivo|n=sg
-sus|él,ellos,usted,ustedes|posesivo|n=pl
+su|ustedes,él,ellos,usted|posesivo|n=sg
+sus|ustedes,él,ellos,usted|posesivo|n=pl
 nuestro|nosotros|posesivo|n=sg
 nuestra|nosotros|posesivo|n=sg
 nuestros|nosotros|posesivo|n=pl
