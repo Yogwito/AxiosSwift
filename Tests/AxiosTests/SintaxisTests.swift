@@ -81,6 +81,49 @@ final class SintaxisTests: CasoSintaxis {
         XCTAssertEqual(try arbol("¿ Hablan las naves ?").sujeto, .explicito(nombre("nave", plural: true)))
     }
 
+    // MARK: - Objeto con verbo intransitivo (R4)
+
+    /// Un verbo intransitivo no lleva objeto: el sintagma que sobra es un error con su
+    /// columna (antes "Las naves no llegan agua" se traducía como `kumesh dahl nuvin`).
+    func testVerboIntransitivoNoLlevaObjeto() {
+        XCTAssertEqual(
+            error("Las naves no llegan agua"),
+            ErrorSintactico(motivo: "el verbo 'llegan' no lleva objeto: sobra 'agua'", linea: 1, columna: 21)
+        )
+    }
+
+    /// El sintagma sobrante se muestra entero, no solo su primera palabra.
+    func testElErrorMuestraElSintagmaEntero() {
+        XCTAssertEqual(
+            error("Llegan las naves un mensaje"),
+            ErrorSintactico(motivo: "el verbo 'Llegan' no lleva objeto: sobra 'un mensaje'", linea: 1, columna: 18)
+        )
+    }
+
+    /// En "ir a + infinitivo" el verbo que no lleva objeto es el infinitivo.
+    func testConIrANombraAlInfinitivo() {
+        XCTAssertEqual(
+            error("Van a llegar las naves la paz"),
+            ErrorSintactico(motivo: "el verbo 'llegar' no lleva objeto: sobra 'la paz'", linea: 1, columna: 24)
+        )
+    }
+
+    /// Los demás siguen igual: ambitransitivo (hablar), copulativo (ser, estar), un lema
+    /// copulativo entre varios ("fue": ser o ir) y el sujeto detrás de un intransitivo.
+    func testLosDemasVerbosSiguenAdmitiendoLoMismo() throws {
+        XCTAssertEqual(try arbol("Ustedes hablan un mensaje").objeto, nombre("mensaje"))
+        XCTAssertEqual(try arbol("¿ Es él una criatura ?").objeto, nombre("criatura"))
+        XCTAssertEqual(try arbol("Ellos fueron criaturas").objeto, nombre("criatura", plural: true))
+        XCTAssertEqual(try arbol("Llegarán 15 naves").sujeto, .explicito(nombre("nave", plural: true, cantidad: 15)))
+        XCTAssertNil(try arbol("Llegan las naves").objeto)
+    }
+
+    /// Límite conocido (bitácora): un interrogativo de objeto con verbo intransitivo no
+    /// se rechaza ("¿A quién llegan ustedes?").
+    func testInterrogativoDeObjetoQuedaFueraDeLaRegla() throws {
+        XCTAssertEqual(try arbol("¿ A quién llegan ustedes ?").interrogativo?.funcion, .objeto)
+    }
+
     func testDondeEstan() throws {
         let o = try arbol("¿ Dónde están ?")
         XCTAssertEqual(o.interrogativo, Interrogativo(lema: "donde", funcion: .circunstancial))

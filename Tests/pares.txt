@@ -93,6 +93,9 @@ P2|queremos su planeta|anir ulesh vael thal|lom zi ʔenka thüm shavi
 # inicio) + vin-ok + ka. Ozh queda sin traducción: el validador exige un sintagma nominal
 # después de la partícula si el interrogativo no está en `interrogativo_sujeto` (solo wis).
 P2|¿qué llegó?|kel vinok ka|—
+# "llegar" es intransitivo (tr de vocab_es): un sintagma de objeto es un error con su
+# columna, no una traducción. Antes salía `kumesh dahl nuvin` (R4).
+P2|las naves no llegan agua|—|—|no lleva objeto
 
 # --- P1: números en letras, sin tildes, mayúsculas y correcciones ------------------
 # Los números llegan en letras y el normalizador los pasa a cifras antes del analizador léxico.
