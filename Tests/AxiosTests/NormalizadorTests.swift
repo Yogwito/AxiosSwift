@@ -49,6 +49,26 @@ final class NormalizadorTests: XCTestCase {
         XCTAssertEqual(texto("llegaron 15."), "llegaron 15")
     }
 
+    func testSoloUnPuntoConTresCifrasDetrasEsSeparadorDeMiles() {
+        XCTAssertEqual(texto("2.015 naves"), "2015 naves")
+        XCTAssertEqual(texto("9.999.999"), "9999999")
+    }
+
+    func testDecimalesRangosYHorasNoSeConviertenEnOtraCantidad() {
+        // Se dejan los signos: el analizador léxico los rechaza con su columna.
+        XCTAssertEqual(texto("1,5 naves"), "1,5 naves")
+        XCTAssertEqual(texto("3.14 naves"), "3.14 naves")
+        XCTAssertEqual(texto("1.5000 naves"), "1.5000 naves", "cuatro cifras detrás no son miles")
+        XCTAssertEqual(texto("3-4 ciclos"), "3-4 ciclos")
+        XCTAssertEqual(texto("a las 15:30"), "a las 15:30")
+    }
+
+    func testElGuionDelanteDeUnNumeroSeConserva() {
+        XCTAssertEqual(texto("-5 naves"), "-5 naves")
+        XCTAssertEqual(texto("llegan -5"), "llegan -5")
+        XCTAssertEqual(texto("nave-planeta"), "nave planeta", "entre letras sigue separando")
+    }
+
     func testSimbolosQueNoSonPuntuacionSeConservan() {
         XCTAssertEqual(texto("nave$"), "nave$", "el analizador léxico decide si es un error")
     }

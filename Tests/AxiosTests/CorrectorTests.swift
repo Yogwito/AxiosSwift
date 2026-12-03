@@ -85,6 +85,14 @@ final class CorrectorTests: XCTestCase {
         XCTAssertTrue(r.correcciones.isEmpty)
     }
 
+    /// Informe de seguridad C1: corregir una palabra de 1.000 letras tardaba más de 20 s.
+    func testPalabraMuyLargaNoSeIntentaCorregir() {
+        let corrector = Corrector(lexicon: bdConVocabularioEspanol)
+        let inicio = Date()
+        XCTAssertNil(corrector.correccion(de: String(repeating: "lleganx", count: 150)))
+        XCTAssertLessThan(Date().timeIntervalSince(inicio), 2)
+    }
+
     func testUmbralSegunLaLongitud() {
         let corrector = Corrector(lexicon: LexiconFalso(vocabulario: ["mensaje", "paz", "llegan"]))
         XCTAssertEqual(corrector.correccion(de: "mensjae")?.corregida, "mensaje", "7 letras: hasta 2 cambios")

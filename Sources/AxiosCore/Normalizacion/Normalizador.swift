@@ -72,10 +72,13 @@ public struct Normalizador {
             } else if Normalizador.esTildeSuelta(c) {
                 continue  // "cu´ando" → "cuando"
             } else if c.isPunctuation {
-                // Entre cifras es separador de miles: "9.999" → "9999"
-                let entreCifras = i > 0 && i + 1 < original.count
-                    && original[i - 1].isNumber && original[i + 1].isNumber
-                if !entreCifras {
+                if Normalizador.esSeparadorDeMiles(original, i) {
+                    continue  // "9.999" → "9999"
+                } else if Normalizador.tocaUnNumero(original, i) {
+                    // "1,5", "3.14", "3-4", "15:30", "-5": no se adivina qué cantidad es.
+                    // Se deja el signo y el analizador léxico lo rechaza con su columna.
+                    escribir(c, columna: columna)
+                } else {
                     separar(columna: columna)
                 }
             } else {
@@ -87,6 +90,22 @@ public struct Normalizador {
         }
 
         return TextoNormalizado(texto: String(salida), columnas: columnas, longitudOriginal: original.count)
+    }
+
+    /// Un punto entre cifras con exactamente tres cifras detrás: "9.999", "2.015", "9.999.999".
+    static func esSeparadorDeMiles(_ texto: [Character], _ i: Int) -> Bool {
+        guard texto[i] == ".", i > 0, texto[i - 1].isNumber, i + 3 < texto.count else { return false }
+        let grupo = texto[(i + 1)...(i + 3)]
+        let despues = i + 4 < texto.count ? texto[i + 4] : nil
+        return grupo.allSatisfy(\.isNumber) && !(despues?.isNumber ?? false)
+    }
+
+    /// Un signo entre dos cifras, o un guion pegado delante de una cifra.
+    static func tocaUnNumero(_ texto: [Character], _ i: Int) -> Bool {
+        let antes = i > 0 && texto[i - 1].isNumber
+        let despues = i + 1 < texto.count && texto[i + 1].isNumber
+        let esGuion = texto[i].unicodeScalars.first?.properties.generalCategory == .dashPunctuation
+        return (antes && despues) || (esGuion && despues)
     }
 
     static func esSignoDePregunta(_ c: Character) -> Bool {

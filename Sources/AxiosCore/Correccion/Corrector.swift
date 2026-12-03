@@ -8,6 +8,12 @@ public struct Corrector {
     let lexicon: Lexicon
     let morfologia: Morfologia
 
+    /// Ninguna palabra del español llega a tantas letras; intentar corregirla tardaría
+    /// minutos (informe de seguridad C1).
+    public static let maximoLetras = 30
+    /// La terminación más larga de `vocab_es` tiene 5 letras ("-ieron"); se prueban hasta 6.
+    static let maximoTerminacion = 6
+
     public init(lexicon: Lexicon) {
         self.lexicon = lexicon
         self.morfologia = Morfologia(lexicon: lexicon)
@@ -34,6 +40,7 @@ public struct Corrector {
     /// o si hay empate (no se adivina).
     func correccion(de palabra: String, vocabulario: Set<String>) -> Correccion? {
         let clave = BaseDatos.clave(palabra)
+        guard clave.count <= Corrector.maximoLetras else { return nil }
         if vocabulario.contains(clave) || morfologia.reconoce(clave) { return nil }
         let umbral = Corrector.umbral(clave.count)
         guard umbral > 0 else { return nil }
@@ -72,7 +79,8 @@ public struct Corrector {
         }
 
         var generadas = Set<String>()
-        for corte in 1..<letras.count {
+        // Solo los finales que pueden ser una terminación
+        for corte in max(1, letras.count - Corrector.maximoTerminacion)..<letras.count {
             let sufijo = String(letras[corte...])
             for fila in lexicon.entradasEspanol(forma: "-" + sufijo) {
                 guard let categoria = fila.categoria else { continue }
