@@ -53,6 +53,7 @@ swift run axios cargar data/senales_semana2.txt        # señales nuevas o corre
 swift run axios palabra teka                           # lo que se sabe de una palabra, en las tres lenguas y en el tiempo
 swift run axios historial desde 2026-11-01             # lo que se ha traducido desde esa fecha
 swift run axios validar kethari "kom ulesh vinime ka"  # revisa si una frase es correcta en esa lengua
+swift run axios retro kethari "kom ulesh vinime ka"    # pasa una frase al español (con --fecha AAAA-MM-DD, con lo que se creía ese día)
 ```
 
 `swift run axios ayuda` las muestra todas.
