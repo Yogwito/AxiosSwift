@@ -15,6 +15,8 @@ public enum Pipeline {
         public static let ozh = "ozh"
         public static let validacion = "validacion"
         public static let retrotraduccion = "retrotraduccion"
+        /// La pregunta o una palabra pasan de los límites de tamaño.
+        public static let limite = "limite"
     }
 
     /// Ninguna pregunta real se acerca a estos tamaños. Sin ellos, una entrada enorme
@@ -30,11 +32,10 @@ public enum Pipeline {
         var registro = RegistroPregunta(fecha: bd.reloj(), original: pregunta)
 
         // Una pregunta enorme se descarta antes de procesarla, pero queda registrada.
+        // Primero un recuento rápido por espacios; después del léxico se cuentan las palabras reales.
         let palabras = pregunta.split(whereSeparator: \.isWhitespace).count
         if palabras > maximoPalabras {
-            registro.motivo = "pregunta demasiado larga: \(palabras) palabras (máximo \(maximoPalabras))"
-            traza.agregar(fase: Fase.normalizacion, salida: "error · \(registro.motivo ?? "")")
-            return registro
+            return fueraDeLimite(registro, "pregunta demasiado larga (\(palabras) palabras; máximo \(maximoPalabras))", &traza)
         }
 
         // Limpiamos la pregunta y pasamos los números en letras a cifras.
@@ -54,11 +55,17 @@ public enum Pipeline {
             return registro
         }
 
+        // "naves,naves,…" no tiene espacios pero sí muchas palabras.
+        let reales = tokens.filter { $0.tipo != .fin && $0.tipo != .interrogacion }.count  // palabras y números
+        if reales > maximoPalabras {
+            return fueraDeLimite(registro, "pregunta demasiado larga (\(reales) palabras; máximo \(maximoPalabras))", &traza)
+        }
+
         // Ninguna palabra del español llega a tantas letras; analizarla tardaría minutos.
         if let larga = tokens.first(where: { $0.tipo == .palabra && $0.texto.count > maximoLetras }) {
-            registro.motivo = "palabra demasiado larga en la columna \(larga.columna) "
-                + "(\(larga.texto.count) letras; máximo \(maximoLetras))"
-            return registro
+            let motivo = "palabra demasiado larga (\(larga.texto.count) letras; máximo \(maximoLetras)) "
+                + "en la columna \(larga.columna)"
+            return fueraDeLimite(registro, motivo, &traza)
         }
 
         // Arreglamos las palabras mal escritas.
@@ -115,6 +122,14 @@ public enum Pipeline {
 
         registro.motivo = motivos.isEmpty ? nil : motivos.joined(separator: "; ")
         return registro
+    }
+
+    /// La pregunta pasa de un límite de tamaño: se deja el motivo y una fase en la traza.
+    private static func fueraDeLimite(_ registro: RegistroPregunta, _ motivo: String, _ traza: inout Traza) -> RegistroPregunta {
+        var r = registro
+        r.motivo = motivo
+        traza.agregar(fase: Fase.limite, salida: "error · \(motivo)")
+        return r
     }
 
     /// Pide la frase al generador de esa lengua. Si no se puede, devuelve nil y

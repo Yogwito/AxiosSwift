@@ -263,7 +263,8 @@ clases de caracteres de Unicode.
 | `¿¿llegan???` | signos de pregunta repetidos cuentan como uno | `¿llegan?` |
 | `¡Queremos paz!`, `naves,llegan.` | otra puntuación separa palabras | `queremos paz`, `naves llegan` |
 | `9.999 naves` | un punto con exactamente tres cifras detrás es separador de miles | `9999 naves` |
-| `1,5 naves`, `3.14`, `3-4`, `-5` | cualquier otro signo pegado a un número se deja; lo rechaza el analizador léxico, nunca se adivina otra cantidad | `1,5 naves` |
+| `1,5 naves`, `3.14`, `3-4`, `-5`, `5%`, `5-` | cualquier otro signo pegado a un número se deja; lo rechaza el analizador léxico, nunca se adivina otra cantidad | `1,5 naves` |
+| `llegaron 15.`, `(15) naves`, `¡15!` | la puntuación normal de la frase alrededor de un número sigue separando | `llegaron 15`, `15 naves` |
 | `  cuando \t llegan ` | un solo espacio entre palabras, sin espacios en los extremos | `cuando llegan` |
 | `nave$` | un símbolo que no es puntuación se deja; lo rechaza el analizador léxico | `nave$` |
 
@@ -373,11 +374,16 @@ corregir(palabra):
 - **Palabras reales que el manual no traduce:** Levenshtein no distingue un error de una
   palabra correcta que el sistema no conoce, y "llevan" se cambiaba por "llegan". El archivo
   `data/espanol_sin_traduccion_v0.7.txt` (formato `vocab_es`) declara palabras frecuentes sin
-  traducción: verbos como llevar, dar o tener (con sus formas irregulares) y palabras como
-  "de", "del" o "en". El corrector las reconoce y no las toca; un verbo llega al generador,
-  que explica que no tiene traducción, y las demás dan "palabra desconocida".
-- **Límite de tamaño:** las palabras de más de 30 letras no se intentan corregir y solo se
-  prueban finales de hasta 6 letras; sin eso, una palabra de 1.000 letras tardaba minutos.
+  traducción: verbos como llevar, dar o tener y palabras como "de", "del" o "en". Las formas
+  irregulares van completas (tiene, dijo…), porque una raíz irregular valdría para todas las
+  personas ("tien-" daría "tienemos"). El corrector las reconoce y no las toca; un verbo llega
+  al generador, que explica que no tiene traducción, y las demás dan "palabra desconocida".
+- **Solo corrige hacia palabras que se pueden traducir:** las candidatas (del vocabulario o
+  generadas) tienen que tener forma en Kethari u Ozh, o ser gramaticales (artículos,
+  pronombres, interrogativos). Así "compran" no se cambia por "comeran" ni "tienemos" por
+  "tienes": corregir hacia una palabra que no se traduce no ayuda y confunde.
+- **Límite de tamaño:** las palabras de más de 30 letras no se intentan corregir. Con eso, y
+  con el índice de `vocab_es`, se prueban todos los finales de la palabra sin coste.
 - **No altera palabras válidas:** antes de buscar candidatas se pregunta a
   `Morfologia.reconoce`, así "vendrán", "fue" o "enviaron" no se tocan.
 - **Si no sabe, no cambia nada:** una palabra muy distinta o con dos candidatas a la
@@ -769,7 +775,7 @@ Cómo cumple las tres condiciones de Axios:
 
 | Condición | Qué hace el pipeline |
 |---|---|
-| 1. Ninguna pregunta se pierde | Siempre devuelve un `RegistroPregunta`. Si una fase falla, el motivo dice cuál y en qué columna ("error léxico: columna 14: carácter no válido '$'"). Una pregunta de más de 40 palabras o con una palabra de más de 30 letras se responde enseguida con ese motivo, en vez de tardar minutos |
+| 1. Ninguna pregunta se pierde | Siempre devuelve un `RegistroPregunta`. Si una fase falla, el motivo dice cuál y en qué columna ("error léxico: columna 14: carácter no válido '$'"). Una pregunta de más de 40 palabras (contadas después del analizador léxico, no por espacios) o con una palabra de más de 30 letras se responde enseguida con ese motivo, en el mismo formato que el límite de caracteres de la CLI ("pregunta demasiado larga (41 palabras; máximo 40)"), y deja la fase `[limite]` en la traza |
 | 2. No sale lo que no se puede volver a leer | Cada traducción pasa por su validador; si la rechaza, esa lengua queda sin traducción (no se imprime ni se guarda) y el motivo dice por qué y qué se intentó; el intento queda en la traza |
 | 3. No se inventa nada | Si el generador retuvo alguna palabra sin respaldo, esa lengua queda sin traducción y el motivo explica la palabra. La otra lengua sale igual |
 
@@ -926,7 +932,7 @@ la salida estándar.
 |-------|----------|
 | `traducir "<pregunta>" [--traza]` | Pasa la pregunta por `Pipeline.traducir`, muestra Kethari y Ozh (válida, rechazada o sin traducción) y el motivo, y la registra. Con `--traza`, antes muestra la salida de cada fase |
 | `cargar <archivo>` | Carga un archivo de léxico, reglas, vocabulario o señales y correcciones. El tipo se detecta por el contenido; informa nuevas, omitidas y errores con su línea |
-| `inicializar` | Carga en orden `lexico_v0.7`, `reglas_v0.7`, `vocab_es_v0.7`, `numeros_es_v0.7` y `senales_semana1` desde `./data` (la semana 2 va aparte, con `cargar`) |
+| `inicializar` | Carga en orden `lexico_v0.7`, `reglas_v0.7`, `vocab_es_v0.7`, `numeros_es_v0.7`, `espanol_sin_traduccion_v0.7` y `senales_semana1` desde `./data` (la semana 2 va aparte, con `cargar`) |
 | `historial [desde AAAA-MM-DD]` | Lista las preguntas registradas, con fecha, resultado y motivo |
 | `palabra <término>` | Lo vigente en las tres lenguas, todas las versiones con sus fechas y archivo, y las señales donde aparece (también con plural o negación) |
 | `validar <kethari\|ozh> "<frase>"` | El validador de esa lengua: estructura si es válida, motivo y columna si no |

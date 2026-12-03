@@ -11,8 +11,6 @@ public struct Corrector {
     /// Ninguna palabra del español llega a tantas letras; intentar corregirla tardaría
     /// minutos (informe de seguridad C1).
     public static let maximoLetras = 30
-    /// La terminación más larga de `vocab_es` tiene 5 letras ("-ieron"); se prueban hasta 6.
-    static let maximoTerminacion = 6
 
     public init(lexicon: Lexicon) {
         self.lexicon = lexicon
@@ -69,18 +67,21 @@ public struct Corrector {
 
     /// El vocabulario más las formas conjugadas y los plurales que terminan como la
     /// palabra: "lelgan" termina en "-an", así que se prueba "llegan" (llegar + -an).
-    /// Solo se quedan las que la morfología reconoce.
-    func candidatas(para palabra: String, vocabulario: Set<String>) -> Set<String> {
+    /// Solo se quedan las que la morfología reconoce, y solo de palabras que se pueden
+    /// traducir: corregir "compran" por "comeran" (comer no tiene traducción) no ayuda.
+    func candidatas(para palabra: String, vocabulario todo: Set<String>) -> Set<String> {
+        let vocabulario = todo.filter(sirveComoCorreccion)
         let letras = Array(palabra)
         guard letras.count > 1 else { return vocabulario }
-        let verbos = vocabulario.filter(morfologia.esVerbo)
+        let verbos = vocabulario.filter { morfologia.esVerbo($0) && tieneTraduccion($0) }
         let sustantivos = vocabulario.filter {
-            lexicon.categoria(forma: $0, lengua: .es) == Morfologia.Formato.sustantivo
+            lexicon.categoria(forma: $0, lengua: .es) == Morfologia.Formato.sustantivo && tieneTraduccion($0)
         }
 
         var generadas = Set<String>()
-        // Solo los finales que pueden ser una terminación
-        for corte in max(1, letras.count - Corrector.maximoTerminacion)..<letras.count {
+        // Todos los cortes: la palabra tiene como mucho `maximoLetras` y cada búsqueda en
+        // vocab_es es inmediata, así una terminación más larga en los datos también sirve.
+        for corte in 1..<letras.count {
             let sufijo = String(letras[corte...])
             for fila in lexicon.entradasEspanol(forma: "-" + sufijo) {
                 guard let categoria = fila.categoria else { continue }
@@ -108,6 +109,31 @@ public struct Corrector {
             }
         }
         return vocabulario.union(generadas.filter(morfologia.reconoce))
+    }
+
+    /// Categorías de `vocab_es` que no dicen nada de si la palabra se traduce.
+    private static let soloVerbales: Set<String> = [
+        Morfologia.Formato.verbo, Morfologia.Formato.infinitivo, FormatoSintaxis.transitividad, "sin_traduccion",
+    ]
+
+    /// Una palabra del vocabulario sirve como corrección si se puede traducir o si es
+    /// gramatical (artículo, pronombre, interrogativo…). "tienes" no sirve: es de "tener",
+    /// que no tiene traducción, así que "tienemos" no se cambia por "tienes".
+    private func sirveComoCorreccion(_ palabra: String) -> Bool {
+        if tieneTraduccion(palabra) { return true }  // palabra del léxico: "llegar", "nave"
+        let filas = lexicon.entradasEspanol(forma: palabra)
+        if filas.isEmpty { return true }
+        if filas.contains(where: { !Corrector.soloVerbales.contains($0.categoria ?? "") }) { return true }
+        return filas.contains { fila in
+            (fila.categoria == Morfologia.Formato.verbo || fila.categoria == Morfologia.Formato.infinitivo)
+                && fila.lemas.contains(where: tieneTraduccion)
+        }
+    }
+
+    /// La palabra tiene forma en alguna de las dos lenguas.
+    private func tieneTraduccion(_ lema: String) -> Bool {
+        lexicon.traduccion(es: lema, lengua: .kethari, en: nil) != nil
+            || lexicon.traduccion(es: lema, lengua: .ozh, en: nil) != nil
     }
 
     /// Mínimo de inserciones, borrados y sustituciones de letras para pasar de `a` a `b`.

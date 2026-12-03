@@ -73,7 +73,10 @@ final class PipelineTests: XCTestCase {
     /// Informe de seguridad A1: "1,5 naves" se transmitía como 15, "3.14" como 314 y "-5" como 5.
     func testDecimalesYNegativosNoSeTransmitenComoOtraCantidad() throws {
         let bd = try bdCompleta()
-        for (pregunta, columna) in [("Llegaron 1,5 naves", 11), ("-5 naves llegan", 1), ("3.14 naves llegan", 2)] {
+        for (pregunta, columna) in [
+            ("Llegaron 1,5 naves", 11), ("-5 naves llegan", 1), ("3.14 naves llegan", 2),
+            ("5% naves llegan", 2), ("5- naves llegan", 2),  // segundo informe
+        ] {
             let r = traducir(pregunta, bd: bd).registro
             XCTAssertNil(r.kethari, pregunta)
             XCTAssertNil(r.ozh, pregunta)
@@ -87,19 +90,47 @@ final class PipelineTests: XCTestCase {
     func testPreguntaDemasiadoLargaRespondeEnseguida() throws {
         let bd = try bdCompleta()
         let inicio = Date()
-        let r = traducir(Array(repeating: "naves", count: 5_000).joined(separator: " "), bd: bd).registro
+        let (r, traza) = traducir(Array(repeating: "naves", count: 5_000).joined(separator: " "), bd: bd)
         XCTAssertLessThan(Date().timeIntervalSince(inicio), 5)
         XCTAssertNil(r.kethari)
-        XCTAssertTrue(r.motivo?.hasPrefix("pregunta demasiado larga: 5000 palabras") == true, r.motivo ?? "")
+        XCTAssertEqual(r.motivo, "pregunta demasiado larga (5000 palabras; máximo 40)")
+        XCTAssertEqual(traza.fases.last?.nombre, Pipeline.Fase.limite)
     }
 
     func testPalabraDemasiadoLargaRespondeEnseguida() throws {
         let bd = try bdCompleta()
         let inicio = Date()
-        let r = traducir(String(repeating: "a", count: 2_000) + " llegan", bd: bd).registro
+        let (r, traza) = traducir(String(repeating: "a", count: 2_000) + " llegan", bd: bd)
         XCTAssertLessThan(Date().timeIntervalSince(inicio), 5)
         XCTAssertNil(r.kethari)
-        XCTAssertTrue(r.motivo?.hasPrefix("palabra demasiado larga en la columna 1") == true, r.motivo ?? "")
+        XCTAssertEqual(r.motivo, "palabra demasiado larga (2000 letras; máximo 30) en la columna 1")
+        XCTAssertEqual(traza.fases.last?.nombre, Pipeline.Fase.limite, "segundo informe, N7")
+    }
+
+    /// Segundo informe, N6: el límite contaba espacios; 80 palabras unidas por comas pasaban.
+    func testElLimiteCuentaPalabrasRealesNoEspacios() throws {
+        let r = traducir(Array(repeating: "naves", count: 80).joined(separator: ","), bd: try bdCompleta()).registro
+        XCTAssertNil(r.kethari)
+        XCTAssertEqual(r.motivo, "pregunta demasiado larga (80 palabras; máximo 40)")
+    }
+
+    /// Segundo informe, N9: las raíces irregulares aceptaban formas inventadas ("dicimos").
+    /// Y el resto de M3: "compran" se corregía a "comeran", una forma sin traducción.
+    func testNoSeAceptanNiSeCorrigenFormasInventadas() throws {
+        let bd = try bdCompleta()
+        for (pregunta, palabra) in [("Nosotros dicimos paz", "dicimos"), ("Ellos tienemos paz", "tienemos"),
+                                    ("Las naves compran agua", "compran")] {
+            let r = traducir(pregunta, bd: bd).registro
+            XCTAssertTrue(r.correcciones.isEmpty, "\(pregunta): \(r.correcciones)")
+            XCTAssertNil(r.kethari, pregunta)
+            XCTAssertTrue(r.motivo?.contains("palabra desconocida '\(palabra)'") == true, "\(pregunta): \(r.motivo ?? "")")
+        }
+        // Las formas reales siguen reconociéndose y no se transmiten porque no tienen traducción.
+        for (pregunta, verbo) in [("Ellos dicen paz", "decir"), ("Ellos tuvieron paz", "tener")] {
+            let r = traducir(pregunta, bd: bd).registro
+            XCTAssertNil(r.kethari, pregunta)
+            XCTAssertTrue(r.motivo?.contains(verbo) == true, "\(pregunta): \(r.motivo ?? "")")
+        }
     }
 
     /// Informe de seguridad M3: el corrector cambiaba palabras reales que el manual no

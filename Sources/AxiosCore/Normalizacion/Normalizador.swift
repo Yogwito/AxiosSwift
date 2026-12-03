@@ -100,12 +100,27 @@ public struct Normalizador {
         return grupo.allSatisfy(\.isNumber) && !(despues?.isNumber ?? false)
     }
 
-    /// Un signo entre dos cifras, o un guion pegado delante de una cifra.
+    /// Puntuación de la frase que puede ir justo detrás de un número: "llegaron 15.", "(15)".
+    static let cierraUnNumero: Set<Character> = [".", ",", ";", ":", "!", ")", "»", "\"", "'", "…"]
+    /// Puntuación de la frase que puede ir justo delante de un número: "(15", "¡15", "«15".
+    static let abreUnNumero: Set<Character> = ["(", "«", "\"", "'", "¡"]
+
+    /// Un signo pegado a una cifra que no es puntuación normal de la frase: "1,5", "3-4",
+    /// "-5", "5%", "5-". Esos se dejan para que el analizador léxico los rechace.
     static func tocaUnNumero(_ texto: [Character], _ i: Int) -> Bool {
-        let antes = i > 0 && texto[i - 1].isNumber
-        let despues = i + 1 < texto.count && texto[i + 1].isNumber
-        let esGuion = texto[i].unicodeScalars.first?.properties.generalCategory == .dashPunctuation
-        return (antes && despues) || (esGuion && despues)
+        let c = texto[i]
+        let anterior = i > 0 ? texto[i - 1] : nil
+        let siguiente = i + 1 < texto.count ? texto[i + 1] : nil
+        let cifraAntes = anterior?.isNumber ?? false
+        let cifraDespues = siguiente?.isNumber ?? false
+        guard cifraAntes || cifraDespues else { return false }
+        if cifraAntes && cifraDespues { return true }
+        // Separado del resto por un espacio, otro signo o el borde del texto
+        func borde(_ x: Character?) -> Bool { x.map { $0.isWhitespace || $0.isPunctuation } ?? true }
+        if cifraAntes {
+            return !(cierraUnNumero.contains(c) && borde(siguiente))
+        }
+        return !(abreUnNumero.contains(c) && borde(anterior))
     }
 
     static func esSignoDePregunta(_ c: Character) -> Bool {
