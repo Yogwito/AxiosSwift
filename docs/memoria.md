@@ -383,7 +383,9 @@ corregir(palabra):
   pronombres, interrogativos). Así "compran" no se cambia por "comeran" ni "tienemos" por
   "tienes": corregir hacia una palabra que no se traduce no ayuda y confunde.
 - **Límite de tamaño:** las palabras de más de 30 letras no se intentan corregir. Con eso, y
-  con el índice de `vocab_es`, se prueban todos los finales de la palabra sin coste.
+  con el índice de `vocab_es`, se prueban todos los finales de la palabra sin coste. El
+  vocabulario útil (y sus verbos y sustantivos traducibles) se calcula una sola vez por
+  pregunta, y solo si alguna palabra hay que corregirla (`Corrector.Vocabulario`).
 - **No altera palabras válidas:** antes de buscar candidatas se pregunta a
   `Morfologia.reconoce`, así "vendrán", "fue" o "enviaron" no se tocan.
 - **Si no sabe, no cambia nada:** una palabra muy distinta o con dos candidatas a la
