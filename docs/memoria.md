@@ -110,7 +110,8 @@ función tiene cada sintagma y cómo se llena el árbol.
 - **R6. Lecturas ambiguas de la morfología.** Primero se quedan las lecturas del verbo
   que concuerdan con el sujeto (explícito o interrogativo); si queda más de una, se usa la
   primera en el orden de los datos ("enviamos" → presente). Si ninguna concuerda, es un
-  error de concordancia con su columna. Con los posesivos igual: "su" → primer candidato.
+  error de concordancia con su columna. Con los posesivos igual: "su" → primer candidato
+  de `vocab_es`, que es *ustedes* (ver R11).
   Sin tildes "llego" es "llego" (1.ª del presente) o "llegó" (3.ª del pasado), y lo mismo
   "envio", "hablo", "escucho", "espero" y "visito": la fila de `-ó` va antes que la de
   `-o` en `vocab_es`, así que sin sujeto se lee la 3.ª persona del pasado ("¿Cuándo
@@ -131,7 +132,12 @@ función tiene cada sintagma y cómo se llena el árbol.
 - **R10. Negación.** `NEG` delante del verbo da polaridad negativa, también delante del
   futuro con "ir a" ("no van a llegar").
 - **R11. Posesivos.** El poseedor es el pronombre del lema del posesivo ("nuestro" →
-  *nosotros*), con la persona y el número de la fila de ese pronombre.
+  *nosotros*), con la persona y el número de la fila de ese pronombre. "su" y "sus"
+  tienen varios poseedores posibles (`su|ustedes,él,ellos,usted`) y la frase no dice
+  cuál; se usa el primero, *ustedes*, porque todas las preguntas van dirigidas a los
+  alienígenas: "Queremos su planeta" → `anir ulesh vael thal` / `lom zi ʔenka thüm shavi`.
+  Para hablar de un tercero hay que nombrarlo ("el planeta de ellos" queda fuera del
+  alcance de la BNF) o reordenar los candidatos en los datos, sin recompilar.
 - **R12. Palabras que coinciden sin tildes.** Las claves no tienen tildes, así que "el" y
   "él", "tu" y "tú" son la misma palabra. Si el token siguiente es `NUM` o `SUST`, es
   `ART` o `POS`; si no, es `PRON` ("el mensaje" / "¿Es él…?"). Si una palabra tiene
