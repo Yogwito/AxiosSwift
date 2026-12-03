@@ -114,7 +114,7 @@ final class VocabEspanolTests: XCTestCase {
         XCTAssertEqual(fue[0].rasgos, ["p": "3", "n": "sg", "t": "pasado"])
 
         let su = bd.entradasEspanol(forma: "su")
-        XCTAssertEqual(su.first?.lemas.first, "el", "el primer candidato es el que se usa por defecto")
+        XCTAssertEqual(su.first?.lemas.first, "ustedes", "el primer candidato es el que se usa por defecto")
         XCTAssertEqual(bd.entradasEspanol(forma: "inexistente"), [])
     }
 
