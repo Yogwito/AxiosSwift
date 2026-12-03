@@ -18,6 +18,11 @@ public struct CLI {
                                            la pasa al español, con los significados de esa fecha
         """
 
+    /// Caracteres que puede tener una pregunta (sin contar los espacios de los extremos).
+    /// La frase más larga del alcance ronda los 120; una entrada mucho más larga no se
+    /// puede traducir y analizarla tardaba minutos (C1 del barrido de seguridad).
+    public static let longitudMaxima = 500
+
     /// Archivos que carga `inicializar`, en orden. La semana 2 se carga aparte con `cargar`.
     static let archivosIniciales = [
         "lexico_v0.7.txt", "reglas_v0.7.txt", "vocab_es_v0.7.txt", "numeros_es_v0.7.txt",
@@ -72,6 +77,11 @@ public struct CLI {
         var registro: RegistroPregunta
         if pregunta.isEmpty {
             registro = RegistroPregunta(fecha: bd.reloj(), original: pregunta, motivo: "pregunta vacía")
+        } else if pregunta.count > CLI.longitudMaxima {
+            registro = RegistroPregunta(
+                fecha: bd.reloj(), original: pregunta,
+                motivo: "pregunta demasiado larga (\(pregunta.count) caracteres; máximo \(CLI.longitudMaxima))"
+            )
         } else if let traductor {
             registro = traductor(pregunta, bd, &traza)
         } else {

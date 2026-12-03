@@ -22,6 +22,11 @@ public final class BaseDatos: Lexicon {
     /// Los tests la sustituyen para tener fechas fijas.
     public var reloj: () -> Date = Date.init
 
+    /// Índice en memoria de `vocab_es`: clave sin tildes → filas en el orden del archivo.
+    /// Se arma en la primera consulta y se descarta en cualquier escritura de la tabla
+    /// (y al deshacer una transacción), así nunca muestra algo distinto de la BD.
+    private var indiceVocab: [String: [EntradaVocab]]?
+
     // MARK: - Apertura
 
     /// Abre o crea la base de datos en `ruta` (":memory:" para una en memoria)
@@ -76,6 +81,8 @@ public final class BaseDatos: Lexicon {
             return resultado
         } catch {
             try? ejecutarScript(anidada ? "ROLLBACK TO anidada; RELEASE anidada;" : "ROLLBACK;")
+            // Lo que se deshizo pudo haber pasado ya por el índice de vocab_es.
+            indiceVocab = nil
             throw error
         }
     }
@@ -230,6 +237,7 @@ public final class BaseDatos: Lexicon {
             "INSERT OR IGNORE INTO vocab_es (forma, lema, categoria, rasgos) VALUES (?, ?, ?, ?)",
             [.texto(forma), .textoOpcional(lema), .textoOpcional(categoria), .textoOpcional(rasgos)]
         )
+        indiceVocab = nil
         return sqlite3_changes(db) > 0
     }
 
@@ -400,18 +408,33 @@ public final class BaseDatos: Lexicon {
     /// La comparación se hace con `BaseDatos.clave` en Swift porque la tabla guarda la
     /// forma tal como está en el archivo (con tildes) y SQLite no sabe quitarlas.
     /// Se devuelven en el orden del archivo.
+    ///
+    /// La morfología y el corrector consultan una vez por cada corte posible de cada
+    /// palabra; leer la tabla entera en cada consulta hacía que una palabra larga tardara
+    /// minutos (C1 del barrido de seguridad). Por eso se lee una sola vez y se indexa.
     public func entradasEspanol(forma: String) -> [EntradaVocab] {
-        let buscada = BaseDatos.clave(forma)
-        let filas = try? consultar(
-            "SELECT forma, lema, categoria, rasgos FROM vocab_es ORDER BY id",
-            []
-        ) { fila in
+        indiceEspanol()[BaseDatos.clave(forma)] ?? []
+    }
+
+    /// El índice de `vocab_es`, armándolo si no existe. Si la lectura falla no se guarda
+    /// nada: la próxima consulta lo vuelve a intentar.
+    private func indiceEspanol() -> [String: [EntradaVocab]] {
+        if let indiceVocab { return indiceVocab }
+        let leer: (OpaquePointer) -> EntradaVocab = { fila in
             EntradaVocab(
                 fila: texto(fila, 0), lema: textoOpcional(fila, 1),
                 categoria: textoOpcional(fila, 2), rasgos: textoOpcional(fila, 3)
             )
         }
-        return (filas ?? []).filter { $0.forma == buscada }
+        guard let filas = try? consultar(
+            "SELECT forma, lema, categoria, rasgos FROM vocab_es ORDER BY id", [], fila: leer
+        ) else { return [:] }
+        var indice: [String: [EntradaVocab]] = [:]
+        for entrada in filas {
+            indice[entrada.forma, default: []].append(entrada)
+        }
+        indiceVocab = indice
+        return indice
     }
 
     // MARK: - Lectura de señales

@@ -223,6 +223,55 @@ final class CLITests: XCTestCase {
         XCTAssertEqual(registradas.map(\.motivo), ["pregunta vacía", "pregunta vacía"])
     }
 
+    // MARK: - Límite de longitud de la pregunta
+
+    /// Traductor falso que cuenta cuántas veces se le llama.
+    private final class Contador {
+        var llamadas = 0
+        var traductor: CLI.Traductor {
+            { [self] pregunta, bd, _ in
+                llamadas += 1
+                return RegistroPregunta(fecha: bd.reloj(), original: pregunta, motivo: "traducida")
+            }
+        }
+    }
+
+    func testPreguntaDe499Y500CaracteresSeTraduce() throws {
+        for n in [499, CLI.longitudMaxima] {
+            let contador = Contador()
+            let (cli, bd) = try nuevaCLI(traductor: contador.traductor)
+            let salida = cli.ejecutar(["traducir", String(repeating: "a", count: n)])
+            XCTAssertEqual(contador.llamadas, 1, "\(n) caracteres")
+            XCTAssertFalse(salida.contains("demasiado larga"), salida)
+            XCTAssertEqual(bd.preguntas(desde: nil).map(\.motivo), ["traducida"])
+        }
+    }
+
+    /// Con 501 caracteres no se traduce (C1 del barrido: una entrada larga tardaba
+    /// minutos), pero la pregunta se registra completa con el motivo.
+    func testPreguntaDe501CaracteresSeRegistraSinTraducir() throws {
+        let contador = Contador()
+        let (cli, bd) = try nuevaCLI(traductor: contador.traductor)
+        let larga = String(repeating: "a", count: CLI.longitudMaxima + 1)
+        let salida = cli.ejecutar(["traducir", larga])
+
+        XCTAssertEqual(contador.llamadas, 0)
+        XCTAssertTrue(salida.contains("Motivo:  pregunta demasiado larga (501 caracteres; máximo 500)"), salida)
+        let r = try XCTUnwrap(bd.preguntas(desde: nil).first)
+        XCTAssertEqual(r.original, larga)
+        XCTAssertEqual(r.motivo, "pregunta demasiado larga (501 caracteres; máximo 500)")
+        XCTAssertNil(r.kethari)
+        XCTAssertNil(r.ozh)
+    }
+
+    /// Los espacios de los extremos no cuentan, igual que para la pregunta vacía.
+    func testLosEspaciosDeLosExtremosNoCuentan() throws {
+        let contador = Contador()
+        let (cli, _) = try nuevaCLI(traductor: contador.traductor)
+        _ = cli.ejecutar(["traducir", "   " + String(repeating: "a", count: CLI.longitudMaxima) + "   "])
+        XCTAssertEqual(contador.llamadas, 1)
+    }
+
     func testTraducirConTrazaMuestraLasFases() throws {
         let (cli, _) = try nuevaCLI()
         let salida = cli.ejecutar(["traducir", "cuando llegan", "--traza"])
