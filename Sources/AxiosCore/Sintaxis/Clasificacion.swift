@@ -63,9 +63,10 @@ enum FormatoSintaxis {
     static let rasgoTransitividad = "tr"
 }
 
-/// Valores del rasgo tr de vocab_es (regla R4).
+/// Valores del rasgo tr de vocab_es (reglas R4 y R5). `ambitransitivo` admite objeto
+/// pero no lo exige ("hablar"): para elegir el sujeto cuenta como intransitivo.
 enum Transitividad: String {
-    case transitivo, intransitivo, copulativo
+    case transitivo, intransitivo, ambitransitivo, copulativo
 }
 
 extension EntradaVocab {

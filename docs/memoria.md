@@ -93,7 +93,8 @@ función tiene cada sintagma y cómo se llena el árbol.
   queda omitido. "¿Vieron nuestras naves?" → S: omitido (ellos) · O: nuestras naves;
   "Enviaron las naves un mensaje" → S: las naves · O: un mensaje. Los pronombres y los
   interrogativos sin nombre ("quién") no cambian. Los verbos intransitivos (llegar,
-  venir, hablar, ir) y copulativos (ser, estar) deciden solo por concordancia ("Llegarán
+  venir, ir), ambitransitivos (hablar: admite objeto pero no lo exige) y copulativos
+  (ser, estar) deciden solo por concordancia ("Llegarán
   15 naves", "¿Dónde están mis naves?"). Si una forma tiene varios lemas ("fue"), tienen
   que ser todos transitivos; un verbo sin fila cuenta como intransitivo. "esperar" está
   marcado como transitivo, así que "Esperan las naves" se lee "(ellos) esperan las naves".
@@ -107,6 +108,15 @@ función tiene cada sintagma y cómo se llena el árbol.
   concordar, el interrogativo es 3.ª persona con el número de su nombre ("cuántas naves")
   o, si no lleva, el de su rasgo `n` (quién: singular). Con `f=objeto` y un nombre detrás,
   ese nombre es el objeto ("¿Cuántos ciclos…?"); los circunstanciales no llevan nombre.
+  **"qué" con verbo intransitivo.** Un verbo con `tr=intransitivo` (llegar, venir, ir) no
+  tiene objeto, así que "qué" solo puede ser el sujeto: "¿Qué llegó?" → sujeto
+  interrogativo, sin reponer "él" (`kel vinok ka`). Vale cuando "qué" va solo (sin
+  preposición ni nombre) y no hay ningún otro sintagma; "qué" sin nombre es singular, así
+  que "¿Qué llegaron?" es un error con la columna del verbo ("'qué' sin nombre pide el verbo
+  en singular"). "hablar" es `ambitransitivo`, así que "¿Qué habla?" sigue preguntando
+  por el objeto. Límites conocidos: con un sujeto en la frase ("¿Qué llegó él?") "qué"
+  sigue siendo objeto, y en Ozh "¿Qué llegó?" queda sin traducción, porque el validador
+  solo acepta sin otro sujeto los interrogativos de `interrogativo_sujeto` (wis).
 - **R6. Lecturas ambiguas de la morfología.** Primero se quedan las lecturas del verbo
   que concuerdan con el sujeto (explícito o interrogativo); si queda más de una, se usa la
   primera en el orden de los datos ("enviamos" → presente). Si ninguna concuerda, es un

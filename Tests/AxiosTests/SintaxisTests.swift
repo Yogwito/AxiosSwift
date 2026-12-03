@@ -25,6 +25,62 @@ final class SintaxisTests: CasoSintaxis {
         XCTAssertNil(o.objeto)
     }
 
+    // MARK: - "qué" con verbo intransitivo (R5)
+
+    /// Con un verbo intransitivo "qué" no puede ser el objeto: pregunta por el sujeto.
+    /// Antes salía "¿qué llegó él?" (`kel ir vinok ka`), con un "él" que la pregunta no tiene.
+    func testQueConVerboIntransitivoEsElSujeto() throws {
+        XCTAssertEqual(try arbol("¿ Qué llegó ?"), Oracion(
+            tipo: .preguntaParcial(Interrogativo(lema: "que", funcion: .sujeto)),
+            sujeto: .interrogativo,
+            verbo: verbo("llegar", 3, false, .pasado)
+        ))
+        XCTAssertEqual(try arbol("¿ Qué vino ?").sujeto, .interrogativo)
+        XCTAssertEqual(try arbol("¿ Qué no llegó ?").sujeto, .interrogativo)
+    }
+
+    func testQueConFuturoDeIrAEsElSujeto() throws {
+        let o = try arbol("¿ Qué va a llegar ?")
+        XCTAssertEqual(o.interrogativo, Interrogativo(lema: "que", funcion: .sujeto))
+        XCTAssertEqual(o.sujeto, .interrogativo)
+        XCTAssertEqual(o.verbo, verbo("llegar", 3, false, .futuro, perifrastico: true))
+    }
+
+    /// "qué" sin nombre es singular: con el verbo en plural no hay lectura posible.
+    func testQueConVerboIntransitivoEnPluralEsError() {
+        XCTAssertEqual(
+            error("¿ Qué llegaron ?"),
+            ErrorSintactico(motivo: "'qué' sin nombre pide el verbo en singular: 'llegaron'", linea: 1, columna: 7)
+        )
+        XCTAssertEqual(error("¿ Qué llegamos ?")?.columna, 7)
+    }
+
+    /// Si la frase ya tiene sujeto, "qué" sigue siendo objeto (límite conocido, bitácora).
+    func testQueConSujetoExplicitoSigueSiendoObjeto() throws {
+        let o = try arbol("¿ Qué llegó él ?")
+        XCTAssertEqual(o.interrogativo?.funcion, .objeto)
+        XCTAssertEqual(o.sujeto, .explicito(pronombre("el", 3, false)))
+    }
+
+    /// "hablar" admite objeto (tr=ambitransitivo): "¿Qué habla?" pregunta por lo que dice.
+    func testQueConHablarSigueSiendoObjeto() throws {
+        let o = try arbol("¿ Qué habla ?")
+        XCTAssertEqual(o.interrogativo, Interrogativo(lema: "que", funcion: .objeto))
+        XCTAssertEqual(o.sujeto, .omitido)
+    }
+
+    func testQueConVerboTransitivoSigueSiendoObjeto() throws {
+        let o = try arbol("¿ Qué enviaron ?")
+        XCTAssertEqual(o.interrogativo?.funcion, .objeto)
+        XCTAssertEqual(o.sujeto, .omitido)
+    }
+
+    /// Con "hablar" ambitransitivo el sujeto se sigue eligiendo por concordancia, como
+    /// con los intransitivos: "las naves" es el sujeto, no un objeto con sujeto omitido.
+    func testHablarEligeElSujetoPorConcordancia() throws {
+        XCTAssertEqual(try arbol("¿ Hablan las naves ?").sujeto, .explicito(nombre("nave", plural: true)))
+    }
+
     func testDondeEstan() throws {
         let o = try arbol("¿ Dónde están ?")
         XCTAssertEqual(o.interrogativo, Interrogativo(lema: "donde", funcion: .circunstancial))
