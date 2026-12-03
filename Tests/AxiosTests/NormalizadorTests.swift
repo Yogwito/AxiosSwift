@@ -8,6 +8,17 @@ final class NormalizadorTests: XCTestCase {
         normalizador.normalizar(entrada).texto
     }
 
+    /// En español la diéresis solo va sobre la u ("pingüino"). Sobre otra letra no es
+    /// una tilde que se pueda quitar: "navës" no se convierte en "naves" sin avisar
+    /// (informe de seguridad 2, B6): la conserva para que el analizador léxico la rechace.
+    func testDieresisSoloSeQuitaDeLaU() {
+        XCTAssertEqual(texto("pingüino"), "pinguino")
+        XCTAssertEqual(texto("PINGÜINO"), "pinguino")
+        XCTAssertEqual(texto("navës"), "navës")
+        XCTAssertEqual(texto("NAVËS"), "navës")
+        XCTAssertEqual(texto("ïr"), "ïr")
+    }
+
     func testPasaAMinusculas() {
         XCTAssertEqual(texto("QUEREMOS Paz"), "queremos paz")
     }

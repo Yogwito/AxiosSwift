@@ -132,10 +132,20 @@ public struct Normalizador {
         c.unicodeScalars.count == 1 && c.unicodeScalars.first?.properties.generalCategory == .modifierSymbol
     }
 
-    /// Minúscula y sin tildes; la ñ se conserva.
+    /// Minúscula y sin tildes; la ñ se conserva. La diéresis solo se quita de la u, que es
+    /// donde la usa el español ("pingüino"): sobre otra letra ("navës") se conserva para
+    /// que el analizador léxico la rechace con su columna, en vez de cambiarla sin avisar
+    /// (informe de seguridad 2, B6).
     static func plegar(_ c: Character) -> String {
         let minuscula = c.lowercased()
         if minuscula == "ñ" { return minuscula }
+        let descompuesta = minuscula.decomposedStringWithCanonicalMapping
+        if descompuesta.unicodeScalars.contains(dieresis) && descompuesta.unicodeScalars.first != "u" {
+            return minuscula
+        }
         return minuscula.folding(options: .diacriticInsensitive, locale: nil)
     }
+
+    /// Diéresis combinante (U+0308).
+    private static let dieresis: Unicode.Scalar = "\u{0308}"
 }

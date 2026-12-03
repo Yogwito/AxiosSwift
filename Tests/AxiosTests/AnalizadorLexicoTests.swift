@@ -61,6 +61,15 @@ final class AnalizadorLexicoTests: XCTestCase {
         XCTAssertEqual(t.map(\.columna), [1, 2, 11, 26, 31, 32])
     }
 
+    /// Una letra con diéresis que no es la u no es del español: el normalizador ya quitó
+    /// la de "pingüino", así que la que queda se rechaza con su columna en vez de
+    /// confundirse con la vocal sin diéresis (informe de seguridad 2, B6).
+    func testLetraConDieresisQueNoEsLaUEsCaracterNoValido() {
+        XCTAssertEqual(error("navës"), ErrorLexico(motivo: "carácter no válido 'ë'", linea: 1, columna: 4))
+        XCTAssertEqual(error("ïr"), ErrorLexico(motivo: "carácter no válido 'ï'", linea: 1, columna: 1))
+        XCTAssertNil(error("pinguino"))
+    }
+
     func testCaracterNoValidoConSuColumna() {
         XCTAssertEqual(error("nave$"), ErrorLexico(motivo: "carácter no válido '$'", linea: 1, columna: 5))
 
