@@ -237,7 +237,7 @@ final class SintaxisTests: CasoSintaxis {
         let o = try arbol("Ellos visitaron nuestro mundo")
         XCTAssertEqual(o.objeto, nombre("mundo", poseedor: Pronombre(lema: "nosotros", persona: 1, plural: true)))
         let su = try arbol("Queremos su planeta")
-        XCTAssertEqual(su.objeto?.poseedor, Pronombre(lema: "el", persona: 3, plural: false))
+        XCTAssertEqual(su.objeto?.poseedor, Pronombre(lema: "ustedes", persona: 2, plural: true))
     }
 
     // MARK: - Errores

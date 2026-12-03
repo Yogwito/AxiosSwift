@@ -1,0 +1,74 @@
+#vocab_es|version=0.7
+# Palabras del español que el manual no traduce. Están aquí para que el sistema las
+# reconozca: el corrector no las cambia por otras parecidas ("llevan" no pasa a "llegan")
+# y la pregunta no se transmite, con un motivo que dice qué palabra no tiene traducción.
+# Mismo formato que vocab_es_v0.7.txt: forma|lema|categoria|rasgos
+
+# --- Verbos frecuentes sin traducción en el manual ---------------------------------
+llevar|llevar|infinitivo|
+llevar|llevar|transitividad|tr=transitivo
+traer|traer|infinitivo|
+traer|traer|transitividad|tr=transitivo
+trajo|traer|verbo|p=3;n=sg;t=pasado
+trajeron|traer|verbo|p=3;n=pl;t=pasado
+dar|dar|infinitivo|
+dar|dar|transitividad|tr=transitivo
+dio|dar|verbo|p=3;n=sg;t=pasado
+dieron|dar|verbo|p=3;n=pl;t=pasado
+tener|tener|infinitivo|
+tener|tener|transitividad|tr=transitivo
+tengo|tener|verbo|p=1;n=sg;t=presente
+tien-|tener|raiz_irregular|t=presente
+tuv-|tener|raiz_irregular|t=pasado
+tendr-|tener|raiz_irregular|t=futuro
+hacer|hacer|infinitivo|
+hacer|hacer|transitividad|tr=transitivo
+hago|hacer|verbo|p=1;n=sg;t=presente
+hizo|hacer|verbo|p=3;n=sg;t=pasado
+hic-|hacer|raiz_irregular|t=pasado
+har-|hacer|raiz_irregular|t=futuro
+decir|decir|infinitivo|
+decir|decir|transitividad|tr=transitivo
+dijo|decir|verbo|p=3;n=sg;t=pasado
+dijeron|decir|verbo|p=3;n=pl;t=pasado
+dic-|decir|raiz_irregular|t=presente
+dir-|decir|raiz_irregular|t=futuro
+necesitar|necesitar|infinitivo|
+necesitar|necesitar|transitividad|tr=transitivo
+buscar|buscar|infinitivo|
+buscar|buscar|transitividad|tr=transitivo
+atacar|atacar|infinitivo|
+atacar|atacar|transitividad|tr=transitivo
+ayudar|ayudar|infinitivo|
+ayudar|ayudar|transitividad|tr=transitivo
+comer|comer|infinitivo|
+comer|comer|transitividad|tr=transitivo
+beber|beber|infinitivo|
+beber|beber|transitividad|tr=transitivo
+vivir|vivir|infinitivo|
+vivir|vivir|transitividad|tr=intransitivo
+
+# --- Palabras gramaticales que la gramática no cubre --------------------------------
+# La categoría sin_traduccion no es ningún terminal de la BNF: el analizador sintáctico
+# las rechaza como palabra desconocida, con su columna.
+de|de|sin_traduccion|
+del|del|sin_traduccion|
+en|en|sin_traduccion|
+con|con|sin_traduccion|
+por|por|sin_traduccion|
+para|para|sin_traduccion|
+sin|sin|sin_traduccion|
+sobre|sobre|sin_traduccion|
+entre|entre|sin_traduccion|
+desde|desde|sin_traduccion|
+hacia|hacia|sin_traduccion|
+hasta|hasta|sin_traduccion|
+contra|contra|sin_traduccion|
+nos|nos|sin_traduccion|
+les|les|sin_traduccion|
+muy|muy|sin_traduccion|
+pero|pero|sin_traduccion|
+porque|porque|sin_traduccion|
+como|como|sin_traduccion|
+también|también|sin_traduccion|
+aquí|aquí|sin_traduccion|

@@ -84,6 +84,11 @@ P2|¿vieron nuestras naves?|iresh anir kumesh korok ka|ʔoka ʔaʔim mar oruvi g
 # (ir / oru). Kethari: kom + ir + vin-ok (pasado) + ka. Ozh: ʔoka (pasado) + ʔa-sur
 # (pregunta) + mar + oru + wem al final.
 P2|¿Cuándo llegó?|kom ir vinok ka|ʔoka ʔasur mar oru wem
+# "su" puede ser de él, ellos, usted o ustedes; sin contexto se usa el primer candidato
+# de vocab_es, ustedes, porque las preguntas van dirigidas a los alienígenas (R11).
+# Kethari: anir (sujeto omitido) + ulesh vael (poseedor delante) + thal. Ozh: lom zi ʔenka
+# thüm shavi (poseedor detrás).
+P2|queremos su planeta|anir ulesh vael thal|lom zi ʔenka thüm shavi
 
 # --- P1: números en letras, sin tildes, mayúsculas y correcciones ------------------
 # Los números llegan en letras y el normalizador los pasa a cifras antes del analizador léxico.

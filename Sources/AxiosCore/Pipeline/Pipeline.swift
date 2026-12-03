@@ -17,10 +17,25 @@ public enum Pipeline {
         public static let retrotraduccion = "retrotraduccion"
     }
 
+    /// Ninguna pregunta real se acerca a estos tamaños. Sin ellos, una entrada enorme
+    /// tardaba minutos en la morfología y el corrector, y la pregunta no llegaba a
+    /// registrarse (informe de seguridad C1). Son el alcance del problema, no reglas de
+    /// ninguna lengua, por eso son constantes.
+    public static let maximoPalabras = 40
+    public static let maximoLetras = Corrector.maximoLetras
+
     /// Traduce una pregunta de principio a fin. Tiene la misma forma que espera la
     /// CLI, así que basta con pasársela: `CLI(bd:traductor: Pipeline.traducir, ...)`.
     public static func traducir(_ pregunta: String, bd: BaseDatos, traza: inout Traza) -> RegistroPregunta {
         var registro = RegistroPregunta(fecha: bd.reloj(), original: pregunta)
+
+        // Una pregunta enorme se descarta antes de procesarla, pero queda registrada.
+        let palabras = pregunta.split(whereSeparator: \.isWhitespace).count
+        if palabras > maximoPalabras {
+            registro.motivo = "pregunta demasiado larga: \(palabras) palabras (máximo \(maximoPalabras))"
+            traza.agregar(fase: Fase.normalizacion, salida: "error · \(registro.motivo ?? "")")
+            return registro
+        }
 
         // Limpiamos la pregunta y pasamos los números en letras a cifras.
         let normalizado = Normalizador(lexicon: bd).normalizar(pregunta)
@@ -36,6 +51,13 @@ public enum Pipeline {
         case .failure(let error):
             traza.agregar(fase: Fase.lexico, salida: "error · \(error.texto())")
             registro.motivo = "error léxico: \(error.texto())"
+            return registro
+        }
+
+        // Ninguna palabra del español llega a tantas letras; analizarla tardaría minutos.
+        if let larga = tokens.first(where: { $0.tipo == .palabra && $0.texto.count > maximoLetras }) {
+            registro.motivo = "palabra demasiado larga en la columna \(larga.columna) "
+                + "(\(larga.texto.count) letras; máximo \(maximoLetras))"
             return registro
         }
 

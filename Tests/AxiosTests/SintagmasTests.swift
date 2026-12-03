@@ -47,7 +47,10 @@ final class SintagmasTests: XCTestCase {
             try parser("nuestro mundo").sn().sn,
             SN(nucleo: .sustantivo(lema: "mundo", plural: false), poseedor: Pronombre(lema: "nosotros", persona: 1, plural: true))
         )
-        XCTAssertEqual(try parser("su planeta").sn().sn.poseedor, Pronombre(lema: "el", persona: 3, plural: false))
+        XCTAssertEqual(
+            try parser("su planeta").sn().sn.poseedor, Pronombre(lema: "ustedes", persona: 2, plural: true),
+            "las preguntas van dirigidas a los alienígenas: \"su\" es de ustedes"
+        )
         XCTAssertEqual(try parser("sus naves").sn().sn.plural, true)
     }
 
