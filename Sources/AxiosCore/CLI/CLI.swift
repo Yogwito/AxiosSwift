@@ -110,10 +110,10 @@ public struct CLI {
         if pregunta.isEmpty {
             registro = RegistroPregunta(fecha: bd.reloj(), original: pregunta, motivo: "pregunta vacía")
         } else if pregunta.count > CLI.longitudMaxima {
-            registro = RegistroPregunta(
-                fecha: bd.reloj(), original: pregunta,
-                motivo: "pregunta demasiado larga (\(pregunta.count) caracteres; máximo \(CLI.longitudMaxima))"
-            )
+            let motivo = "pregunta demasiado larga (\(pregunta.count) caracteres; máximo \(CLI.longitudMaxima))"
+            // La misma fase que los límites de palabras y de letras del pipeline (informe 3, N7).
+            traza.agregar(fase: Pipeline.Fase.limite, salida: "error · \(motivo)")
+            registro = RegistroPregunta(fecha: bd.reloj(), original: pregunta, motivo: motivo)
         } else if let traductor {
             registro = traductor(pregunta, bd, &traza)
         } else {

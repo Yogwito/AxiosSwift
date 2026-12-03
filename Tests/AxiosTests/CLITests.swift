@@ -264,6 +264,19 @@ final class CLITests: XCTestCase {
         XCTAssertNil(r.ozh)
     }
 
+    /// Informe de seguridad 3, N7: el límite de 500 caracteres no dejaba la fase
+    /// `[limite]` en la traza, como sí hacen los límites de palabras y de letras del pipeline.
+    func testLimiteDeCaracteresDejaLaFaseLimiteEnLaTraza() throws {
+        let (cli, bd) = try nuevaCLI(traductor: Contador().traductor)
+        let larga = String(repeating: "a", count: CLI.longitudMaxima + 1)
+        let linea = "[limite] error · pregunta demasiado larga (501 caracteres; máximo 500)"
+
+        let salida = cli.ejecutar(["traducir", larga, "--traza"])
+        XCTAssertTrue(salida.contains(linea), salida)
+        let r = try XCTUnwrap(bd.preguntas(desde: nil).first)
+        XCTAssertTrue(r.traza?.contains("limite") == true, r.traza ?? "")
+    }
+
     /// Los espacios de los extremos no cuentan, igual que para la pregunta vacía.
     func testLosEspaciosDeLosExtremosNoCuentan() throws {
         let contador = Contador()
