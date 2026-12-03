@@ -932,7 +932,7 @@ la salida estándar.
 |-------|----------|
 | `traducir "<pregunta>" [--traza]` | Pasa la pregunta por `Pipeline.traducir`, muestra Kethari y Ozh (válida, rechazada o sin traducción) y el motivo, y la registra. Con `--traza`, antes muestra la salida de cada fase |
 | `cargar <archivo>` | Carga un archivo de léxico, reglas, vocabulario o señales y correcciones. El tipo se detecta por el contenido; informa nuevas, omitidas y errores con su línea |
-| `inicializar` | Carga en orden `lexico_v0.7`, `reglas_v0.7`, `vocab_es_v0.7`, `numeros_es_v0.7` y `senales_semana1` desde `./data` (la semana 2 va aparte, con `cargar`) |
+| `inicializar` | Carga en orden `lexico_v0.7`, `reglas_v0.7`, `vocab_es_v0.7`, `numeros_es_v0.7`, `espanol_sin_traduccion_v0.7` y `senales_semana1` desde `./data` (la semana 2 va aparte, con `cargar`) |
 | `historial [desde AAAA-MM-DD]` | Lista las preguntas registradas, con fecha, resultado y motivo |
 | `palabra <término>` | Lo vigente en las tres lenguas, todas las versiones con sus fechas y archivo, y las señales donde aparece (también con plural o negación) |
 | `validar <kethari\|ozh> "<frase>"` | El validador de esa lengua: estructura si es válida, motivo y columna si no |
