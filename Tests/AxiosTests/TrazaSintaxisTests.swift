@@ -90,3 +90,67 @@ final class TrazaSintaxisTests: CasoSintaxis {
         XCTAssertEqual(parser.recorrido.last, "verbo[los]")
     }
 }
+
+// MARK: - Fallo rápido
+
+/// Lexicon que anota qué formas se consultan, para comprobar qué palabras se analizaron.
+private final class LexiconQueAnota: Lexicon {
+    let base: Lexicon
+    private(set) var consultadas: [String] = []
+
+    init(_ base: Lexicon) { self.base = base }
+
+    func traduccion(es: String, lengua: Lengua, en fecha: Date?) -> String? { base.traduccion(es: es, lengua: lengua, en: fecha) }
+    func regla(_ clave: String, lengua: Lengua) -> String? { base.regla(clave, lengua: lengua) }
+    func vocabularioEspanol() -> Set<String> { base.vocabularioEspanol() }
+    func categoria(forma: String, lengua: Lengua) -> String? {
+        if lengua == .es { consultadas.append(forma) }
+        return base.categoria(forma: forma, lengua: lengua)
+    }
+    func entradasEspanol(forma: String) -> [EntradaVocab] {
+        consultadas.append(forma)
+        return base.entradasEspanol(forma: forma)
+    }
+}
+
+final class FalloRapidoTests: CasoSintaxis {
+    /// Tras la primera palabra desconocida no se analiza ninguna otra: con entradas
+    /// largas, clasificar todo antes de dar el error costaba minutos (C1 del informe).
+    func testNoAnalizaLasPalabrasDetrasDeLaPrimeraDesconocida() {
+        let lexicon = LexiconQueAnota(bdConVocabularioEspanol)
+        let parser = Parser(tokens: tokens("xyz naves llegan"), lexicon: lexicon)
+        XCTAssertThrowsError(try parser.entrada()) { error in
+            XCTAssertEqual(error as? ErrorSintactico, ErrorSintactico(motivo: "palabra desconocida 'xyz'", linea: 1, columna: 1))
+        }
+        XCTAssertTrue(lexicon.consultadas.contains("xyz"))
+        XCTAssertFalse(lexicon.consultadas.contains("naves"), "'naves' va detrás de la desconocida")
+        XCTAssertFalse(lexicon.consultadas.contains("llegan"), "'llegan' va detrás de la desconocida")
+    }
+
+    /// El error es el mismo y con la misma columna aunque la desconocida no sea la primera.
+    func testElErrorEsElMismoConLaMismaColumna() {
+        XCTAssertEqual(
+            error("Las naves xyz llegan qwe"),
+            ErrorSintactico(motivo: "palabra desconocida 'xyz'", linea: 1, columna: 11)
+        )
+    }
+
+    /// En la traza, las palabras que quedan detrás se marcan "sin analizar" (no
+    /// "desconocida": no se sabe si lo son). Los signos y el fin se muestran igual.
+    func testLaTrazaMarcaLasPalabrasSinAnalizar() {
+        var t = Traza()
+        _ = analizador.analizar(tokens("¿ Cuándo xyz naves ?"), traza: &t)
+        XCTAssertEqual(t.fases.first { $0.nombre == "morfologia" }?.salida, "Cuándo: — | xyz: — | naves: sin analizar")
+        XCTAssertEqual(
+            t.fases.first { $0.nombre == "clasificacion" }?.salida,
+            "¿ SIGNO · Cuándo INTERROG · xyz desconocida · naves sin analizar · ? SIGNO · FIN"
+        )
+    }
+
+    /// Sin palabras desconocidas se analiza todo, como antes.
+    func testSinDesconocidasSeAnalizaTodo() {
+        let lexicon = LexiconQueAnota(bdConVocabularioEspanol)
+        _ = Parser(tokens: tokens("Las naves llegan"), lexicon: lexicon)
+        XCTAssertTrue(lexicon.consultadas.contains("llegan"))
+    }
+}
