@@ -69,6 +69,22 @@ final class NormalizadorTests: XCTestCase {
         XCTAssertEqual(texto("nave-planeta"), "nave planeta", "entre letras sigue separando")
     }
 
+    /// Segundo informe, A1: "5% naves" y "5- naves" se transmitían como 5 naves.
+    func testSignosPegadosAUnNumeroSeConservan() {
+        XCTAssertEqual(texto("5% naves"), "5% naves")
+        XCTAssertEqual(texto("5- naves"), "5- naves")
+        XCTAssertEqual(texto("5/ naves"), "5/ naves")
+        XCTAssertEqual(texto("%5 naves"), "%5 naves")
+    }
+
+    func testLaPuntuacionDeLaFraseAlrededorDeUnNumeroSigueSeparando() {
+        XCTAssertEqual(texto("llegaron 15."), "llegaron 15")
+        XCTAssertEqual(texto("llegaron 15, ya"), "llegaron 15 ya")
+        XCTAssertEqual(texto("(15) naves"), "15 naves")
+        XCTAssertEqual(texto("¡15 naves!"), "15 naves")
+        XCTAssertEqual(texto("«15» naves"), "15 naves")
+    }
+
     func testSimbolosQueNoSonPuntuacionSeConservan() {
         XCTAssertEqual(texto("nave$"), "nave$", "el analizador léxico decide si es un error")
     }
