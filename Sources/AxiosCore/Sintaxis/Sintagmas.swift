@@ -14,6 +14,7 @@ extension Parser {
     func sn() throws -> SNAnalizado {
         visitar("sn")
         let inicio = actual
+        let desde = posicion
         let c = claseActual
 
         // R12: "el"/"tu" son determinante si los sigue NUM o SUST; si no, pronombre.
@@ -26,7 +27,7 @@ extension Parser {
             let pronombre = Pronombre(lema: fila.lemaPreferido, persona: persona, plural: plural)
             return SNAnalizado(
                 sn: SN(nucleo: .pronombre(pronombre)), token: inicio, esPronombre: true,
-                persona: fila.personaConcordancia ?? persona, plural: plural
+                persona: fila.personaConcordancia ?? persona, plural: plural, texto: texto(desde: desde)
             )
         }
 
@@ -66,7 +67,8 @@ extension Parser {
                 cantidad: cantidad,
                 poseedor: determinante?.poseedor
             ),
-            token: inicio, esPronombre: false, persona: Parser.personaNominal, plural: lectura.plural
+            token: inicio, esPronombre: false, persona: Parser.personaNominal, plural: lectura.plural,
+            texto: texto(desde: desde)
         )
     }
 

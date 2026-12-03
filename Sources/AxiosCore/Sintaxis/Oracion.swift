@@ -161,7 +161,28 @@ extension Parser {
                     throw ErrorSintactico("\(describir(i.token)) no lleva un nombre detrás", en: i.token)
                 }
             case .objeto:
-                funcion = .objeto
+                // Un verbo intransitivo no tiene objeto: "qué" solo puede ser el sujeto
+                // ("¿Qué llegó?"). Vale si "qué" va solo (sin preposición ni nombre) y no hay
+                // ningún otro sintagma que pueda ser el sujeto; si no, sigue siendo objeto
+                // (límite conocido, bitácora 2026-12-03). Sin nombre es singular, así que
+                // con el verbo en otra persona no hay lectura posible.
+                let intransitivo = !lecturas.isEmpty && lecturas.allSatisfy {
+                    clasificador.transitividad(de: $0.raiz) == .intransitivo
+                }
+                if intransitivo && sujeto == .omitido && !i.conPreposicion && i.nombre == nil && detras.isEmpty {
+                    let validas = concuerdan(Parser.personaNominal, i.fila.plural ?? false)
+                    guard !validas.isEmpty else {
+                        throw ErrorSintactico(
+                            "\(describir(i.token).lowercased()) sin nombre pide el verbo en singular: \(describir(verbo.token))",
+                            en: verbo.token
+                        )
+                    }
+                    funcion = .sujeto
+                    lecturas = validas
+                    sujeto = .interrogativo
+                } else {
+                    funcion = .objeto
+                }
             case .sujeto:
                 // Sujeto si no hay otro sujeto, no lleva preposición y concuerda con el verbo.
                 // Con nombre ("cuántas naves") y verbo transitivo, además tiene que quedar
@@ -205,6 +226,20 @@ extension Parser {
             if objeto != nil || interrogativoEsObjeto {
                 throw ErrorSintactico(
                     "sobra \(describir(sobrante.token)): la oración ya tiene objeto", en: sobrante.token
+                )
+            }
+            // R4: un verbo intransitivo no lleva objeto (rasgo tr de vocab_es). Si tiene
+            // varios lemas ("fue": ser o ir) tienen que serlo todos; ambitransitivos
+            // (hablar) y copulativos (ser, estar) sí lo admiten. Los interrogativos de
+            // objeto quedan fuera de esta regla (límite conocido, bitácora 2026-12-03).
+            let intransitivo = !lecturas.isEmpty && lecturas.allSatisfy {
+                clasificador.transitividad(de: $0.raiz) == .intransitivo
+            }
+            if intransitivo {
+                // En "ir a + infinitivo" el verbo que no lleva objeto es el infinitivo.
+                let nombreVerbo = verbo.perifrastico ? "'\(lecturas[0].raiz)'" : describir(verbo.token)
+                throw ErrorSintactico(
+                    "el verbo \(nombreVerbo) no lleva objeto: sobra '\(sobrante.texto)'", en: sobrante.token
                 )
             }
             objeto = sobrante.sn
