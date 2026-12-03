@@ -161,7 +161,28 @@ extension Parser {
                     throw ErrorSintactico("\(describir(i.token)) no lleva un nombre detrás", en: i.token)
                 }
             case .objeto:
-                funcion = .objeto
+                // Un verbo intransitivo no tiene objeto: "qué" solo puede ser el sujeto
+                // ("¿Qué llegó?"). Vale si "qué" va solo (sin preposición ni nombre) y no hay
+                // ningún otro sintagma que pueda ser el sujeto; si no, sigue siendo objeto
+                // (límite conocido, bitácora 2026-12-03). Sin nombre es singular, así que
+                // con el verbo en otra persona no hay lectura posible.
+                let intransitivo = !lecturas.isEmpty && lecturas.allSatisfy {
+                    clasificador.transitividad(de: $0.raiz) == .intransitivo
+                }
+                if intransitivo && sujeto == .omitido && !i.conPreposicion && i.nombre == nil && detras.isEmpty {
+                    let validas = concuerdan(Parser.personaNominal, i.fila.plural ?? false)
+                    guard !validas.isEmpty else {
+                        throw ErrorSintactico(
+                            "\(describir(i.token).lowercased()) sin nombre pide el verbo en singular: \(describir(verbo.token))",
+                            en: verbo.token
+                        )
+                    }
+                    funcion = .sujeto
+                    lecturas = validas
+                    sujeto = .interrogativo
+                } else {
+                    funcion = .objeto
+                }
             case .sujeto:
                 // Sujeto si no hay otro sujeto, no lleva preposición y concuerda con el verbo.
                 // Con nombre ("cuántas naves") y verbo transitivo, además tiene que quedar
