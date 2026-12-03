@@ -34,7 +34,7 @@ extension Parser {
     /// que todas las palabras se conozcan: la primera que no, se informa con su columna.
     func entrada() throws -> Oracion {
         visitar("entrada")
-        if let desconocida = tokens.indices.first(where: { tokens[$0].tipo == .palabra && !clases[$0].esConocida }) {
+        if let desconocida = primeraDesconocida {
             throw ErrorSintactico("palabra desconocida \(describir(tokens[desconocida]))", en: tokens[desconocida])
         }
         var conSigno = false
