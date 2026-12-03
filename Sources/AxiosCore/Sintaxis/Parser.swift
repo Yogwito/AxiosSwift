@@ -58,6 +58,11 @@ final class Parser {
         recorrido.append("\(noTerminal)[\(actual.tipo == .fin ? "fin" : actual.texto)]")
     }
 
+    /// Texto de los tokens desde `inicio` hasta el actual (sin incluirlo).
+    func texto(desde inicio: Int) -> String {
+        tokens[inicio..<max(inicio, posicion)].map(\.texto).joined(separator: " ")
+    }
+
     /// Error en el token actual.
     func error(_ motivo: String) -> ErrorSintactico {
         ErrorSintactico(motivo, en: actual)
@@ -94,6 +99,8 @@ struct SNAnalizado {
     /// Persona con la que concuerda el verbo (pv o p en pronombres; 3 en nombres).
     var persona: Int
     var plural: Bool
+    /// Las palabras del sintagma tal como se escribieron ("un mensaje"), para los errores.
+    var texto: String
 }
 
 struct DeterminanteAnalizado {

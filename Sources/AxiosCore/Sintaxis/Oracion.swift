@@ -228,6 +228,20 @@ extension Parser {
                     "sobra \(describir(sobrante.token)): la oración ya tiene objeto", en: sobrante.token
                 )
             }
+            // R4: un verbo intransitivo no lleva objeto (rasgo tr de vocab_es). Si tiene
+            // varios lemas ("fue": ser o ir) tienen que serlo todos; ambitransitivos
+            // (hablar) y copulativos (ser, estar) sí lo admiten. Los interrogativos de
+            // objeto quedan fuera de esta regla (límite conocido, bitácora 2026-12-03).
+            let intransitivo = !lecturas.isEmpty && lecturas.allSatisfy {
+                clasificador.transitividad(de: $0.raiz) == .intransitivo
+            }
+            if intransitivo {
+                // En "ir a + infinitivo" el verbo que no lleva objeto es el infinitivo.
+                let nombreVerbo = verbo.perifrastico ? "'\(lecturas[0].raiz)'" : describir(verbo.token)
+                throw ErrorSintactico(
+                    "el verbo \(nombreVerbo) no lleva objeto: sobra '\(sobrante.texto)'", en: sobrante.token
+                )
+            }
             objeto = sobrante.sn
         }
 
