@@ -93,18 +93,31 @@ private struct AnalizadorKethari {
             partes.append(interrogativoEsSujeto ? "[S \(interrogativo)]" : "[INT \(interrogativo)]")
         }
 
-        var sintagmas = 0
-        while !c.alFinal && !esVerbo(c.actual) {
-            let haySujeto = interrogativoEsSujeto || sintagmas > 0
-            let texto = try sn(&c, haySujeto: haySujeto)
-            partes.append("[\(haySujeto ? "O" : "S") \(texto)]")
-            sintagmas += 1
+        // Como mucho un sujeto y un objeto: es lo que escribe el generador. Si el
+        // interrogativo es el sujeto, solo cabe el objeto (informe de seguridad 2, N5).
+        // Un pronombre seguido de un nombre al inicio se lee primero como sujeto suelto
+        // ("ulesh anir vael kor ka"); si así sobra un sintagma, se lee como poseedor del
+        // sujeto ("ulesh kumesh ombra thal" = sus naves quieren un mensaje; informe 3, R1).
+        let maximoSintagmas = interrogativoEsSujeto ? 1 : 2
+        let inicio = c
+        var resultado: (partes: [String], cantidad: Int)
+        do {
+            resultado = try sintagmas(&c, maximo: maximoSintagmas, interrogativoEsSujeto: interrogativoEsSujeto,
+                                      poseedorEnElSujeto: false)
+        } catch let primerError {
+            c = inicio
+            guard let otraLectura = try? sintagmas(&c, maximo: maximoSintagmas,
+                                                   interrogativoEsSujeto: interrogativoEsSujeto,
+                                                   poseedorEnElSujeto: true) else { throw primerError }
+            resultado = otraLectura
         }
+        partes += resultado.partes
+        let cantidadSintagmas = resultado.cantidad
 
         guard !c.alFinal else {
             throw ErrorValidacion(motivo: "falta el verbo", columna: c.actual.columna)
         }
-        if interrogativo == nil && sintagmas == 0 {
+        if interrogativo == nil && cantidadSintagmas == 0 {
             throw ErrorValidacion(
                 motivo: "falta el sujeto: antes del verbo debe haber un sintagma nominal o un interrogativo",
                 columna: c.actual.columna
@@ -130,6 +143,28 @@ private struct AnalizadorKethari {
         return partes.joined(separator: " ")
     }
 
+    /// Los sintagmas nominales antes del verbo, como mucho `maximo`. El primero es el
+    /// sujeto, salvo que lo sea el interrogativo; los demás, objetos.
+    func sintagmas(
+        _ c: inout Cursor, maximo: Int, interrogativoEsSujeto: Bool, poseedorEnElSujeto: Bool
+    ) throws -> (partes: [String], cantidad: Int) {
+        var partes: [String] = []
+        var cantidad = 0
+        while !c.alFinal && !esVerbo(c.actual) {
+            guard cantidad < maximo else {
+                throw ErrorValidacion(
+                    motivo: "sobra un sintagma nominal: antes del verbo solo caben el sujeto y un objeto",
+                    columna: c.actual.columna
+                )
+            }
+            let haySujeto = interrogativoEsSujeto || cantidad > 0
+            let texto = try sn(&c, poseedor: haySujeto || poseedorEnElSujeto)
+            partes.append("[\(haySujeto ? "O" : "S") \(texto)]")
+            cantidad += 1
+        }
+        return (partes, cantidad)
+    }
+
     // MARK: - [<interrog>]
 
     func interrog(_ c: inout Cursor) throws -> String? {
@@ -140,9 +175,9 @@ private struct AnalizadorKethari {
     // MARK: - <sn>
 
     /// <sn> ::= <pronombre> | [<numero>] [<pronombre>] <nombre>
-    /// Un pronombre seguido de un nombre se lee como poseedor + nombre cuando ya hay
-    /// sujeto; si es el primer sintagma, el pronombre es el sujeto por sí solo.
-    func sn(_ c: inout Cursor, haySujeto: Bool) throws -> String {
+    /// Un pronombre seguido de un nombre se lee como poseedor + nombre si `poseedor`;
+    /// si no, el pronombre es el sintagma por sí solo.
+    func sn(_ c: inout Cursor, poseedor puedeSerPoseedor: Bool) throws -> String {
         let t = c.actual
         if esInterrogativo(t) {
             throw ErrorValidacion(motivo: "el interrogativo solo puede estar al inicio", columna: t.columna)
@@ -152,7 +187,7 @@ private struct AnalizadorKethari {
         }
 
         if esPronombre(t) {
-            let poseedor = haySujeto && c.siguiente.map { analizarNombre($0.texto) != nil && !esPronombre($0) } == true
+            let poseedor = puedeSerPoseedor && c.siguiente.map { analizarNombre($0.texto) != nil && !esPronombre($0) } == true
             c.avanzar()
             guard poseedor else { return t.texto }
             return t.texto + " " + (try nombre(&c, despuesDeNumero: false).texto)

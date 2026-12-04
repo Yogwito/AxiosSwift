@@ -72,10 +72,13 @@ public struct Normalizador {
             } else if Normalizador.esTildeSuelta(c) {
                 continue  // "cu´ando" → "cuando"
             } else if c.isPunctuation {
-                // Entre cifras es separador de miles: "9.999" → "9999"
-                let entreCifras = i > 0 && i + 1 < original.count
-                    && original[i - 1].isNumber && original[i + 1].isNumber
-                if !entreCifras {
+                if Normalizador.esSeparadorDeMiles(original, i) {
+                    continue  // "9.999" → "9999"
+                } else if Normalizador.tocaUnNumero(original, i) {
+                    // "1,5", "3.14", "3-4", "15:30", "-5": no se adivina qué cantidad es.
+                    // Se deja el signo y el analizador léxico lo rechaza con su columna.
+                    escribir(c, columna: columna)
+                } else {
                     separar(columna: columna)
                 }
             } else {
@@ -89,6 +92,37 @@ public struct Normalizador {
         return TextoNormalizado(texto: String(salida), columnas: columnas, longitudOriginal: original.count)
     }
 
+    /// Un punto entre cifras con exactamente tres cifras detrás: "9.999", "2.015", "9.999.999".
+    static func esSeparadorDeMiles(_ texto: [Character], _ i: Int) -> Bool {
+        guard texto[i] == ".", i > 0, texto[i - 1].isNumber, i + 3 < texto.count else { return false }
+        let grupo = texto[(i + 1)...(i + 3)]
+        let despues = i + 4 < texto.count ? texto[i + 4] : nil
+        return grupo.allSatisfy(\.isNumber) && !(despues?.isNumber ?? false)
+    }
+
+    /// Puntuación de la frase que puede ir justo detrás de un número: "llegaron 15.", "(15)".
+    static let cierraUnNumero: Set<Character> = [".", ",", ";", ":", "!", ")", "»", "\"", "'", "…"]
+    /// Puntuación de la frase que puede ir justo delante de un número: "(15", "¡15", "«15".
+    static let abreUnNumero: Set<Character> = ["(", "«", "\"", "'", "¡"]
+
+    /// Un signo pegado a una cifra que no es puntuación normal de la frase: "1,5", "3-4",
+    /// "-5", "5%", "5-". Esos se dejan para que el analizador léxico los rechace.
+    static func tocaUnNumero(_ texto: [Character], _ i: Int) -> Bool {
+        let c = texto[i]
+        let anterior = i > 0 ? texto[i - 1] : nil
+        let siguiente = i + 1 < texto.count ? texto[i + 1] : nil
+        let cifraAntes = anterior?.isNumber ?? false
+        let cifraDespues = siguiente?.isNumber ?? false
+        guard cifraAntes || cifraDespues else { return false }
+        if cifraAntes && cifraDespues { return true }
+        // Separado del resto por un espacio, otro signo o el borde del texto
+        func borde(_ x: Character?) -> Bool { x.map { $0.isWhitespace || $0.isPunctuation } ?? true }
+        if cifraAntes {
+            return !(cierraUnNumero.contains(c) && borde(siguiente))
+        }
+        return !(abreUnNumero.contains(c) && borde(anterior))
+    }
+
     static func esSignoDePregunta(_ c: Character) -> Bool {
         c == "¿" || c == "?"
     }
@@ -98,10 +132,20 @@ public struct Normalizador {
         c.unicodeScalars.count == 1 && c.unicodeScalars.first?.properties.generalCategory == .modifierSymbol
     }
 
-    /// Minúscula y sin tildes; la ñ se conserva.
+    /// Minúscula y sin tildes; la ñ se conserva. La diéresis solo se quita de la u, que es
+    /// donde la usa el español ("pingüino"): sobre otra letra ("navës") se conserva para
+    /// que el analizador léxico la rechace con su columna, en vez de cambiarla sin avisar
+    /// (informe de seguridad 2, B6).
     static func plegar(_ c: Character) -> String {
         let minuscula = c.lowercased()
         if minuscula == "ñ" { return minuscula }
+        let descompuesta = minuscula.decomposedStringWithCanonicalMapping
+        if descompuesta.unicodeScalars.contains(dieresis) && descompuesta.unicodeScalars.first != "u" {
+            return minuscula
+        }
         return minuscula.folding(options: .diacriticInsensitive, locale: nil)
     }
+
+    /// Diéresis combinante (U+0308).
+    private static let dieresis: Unicode.Scalar = "\u{0308}"
 }

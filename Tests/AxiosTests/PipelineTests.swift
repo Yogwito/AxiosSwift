@@ -5,7 +5,10 @@ import XCTest
 final class PipelineTests: XCTestCase {
     private func bdCompleta() throws -> BaseDatos {
         let bd = try BaseDatos(ruta: ":memory:")
-        for archivo in ["lexico_v0.7.txt", "reglas_v0.7.txt", "vocab_es_v0.7.txt", "numeros_es_v0.7.txt"] {
+        for archivo in [
+            "lexico_v0.7.txt", "reglas_v0.7.txt", "vocab_es_v0.7.txt", "numeros_es_v0.7.txt",
+            "espanol_sin_traduccion_v0.7.txt",
+        ] {
             _ = try bd.cargar(archivo: archivoDatos(archivo))
         }
         return bd
@@ -53,6 +56,17 @@ final class PipelineTests: XCTestCase {
 
     // MARK: - Siempre hay respuesta (condición 1)
 
+    /// B6 (informe de seguridad 2): "navës" se traducía como "naves" sin avisar.
+    func testDieresisFueraDeLaUNoSeTraduceEnSilencio() throws {
+        let r = traducir("las navës llegan", bd: try bdCompleta()).registro
+        XCTAssertNil(r.kethari)
+        XCTAssertNil(r.ozh)
+        XCTAssertEqual(r.motivo, "error léxico: columna 8: carácter no válido 'ë'")
+        // La ü sí es del español: no es un error léxico (pingüino no está en el manual).
+        let u = traducir("PINGÜINO", bd: try bdCompleta()).registro.motivo ?? ""
+        XCTAssertFalse(u.contains("léxico"), u)
+    }
+
     func testErrorLexicoSeRegistraConSuColumna() throws {
         let (r, traza) = traducir("¿Llegan naves$?", bd: try bdCompleta())
         XCTAssertNil(r.kethari)
@@ -65,6 +79,101 @@ final class PipelineTests: XCTestCase {
         let r = traducir("xyzqw llegan", bd: try bdCompleta()).registro
         XCTAssertNil(r.kethari)
         XCTAssertTrue(r.motivo?.hasPrefix("error sintáctico: columna 1:") == true, r.motivo ?? "")
+    }
+
+    /// Informe de seguridad A1: "1,5 naves" se transmitía como 15, "3.14" como 314 y "-5" como 5.
+    func testDecimalesYNegativosNoSeTransmitenComoOtraCantidad() throws {
+        let bd = try bdCompleta()
+        for (pregunta, columna) in [
+            ("Llegaron 1,5 naves", 11), ("-5 naves llegan", 1), ("3.14 naves llegan", 2),
+            ("5% naves llegan", 2), ("5- naves llegan", 2),  // segundo informe
+        ] {
+            let r = traducir(pregunta, bd: bd).registro
+            XCTAssertNil(r.kethari, pregunta)
+            XCTAssertNil(r.ozh, pregunta)
+            XCTAssertTrue(r.motivo?.hasPrefix("error léxico: columna \(columna):") == true, "\(pregunta): \(r.motivo ?? "")")
+        }
+        XCTAssertEqual(traducir("Llegaron 2.015 naves", bd: bd).registro.kethari, "ti-sel-ti-pai-pai kumesh vinok")
+    }
+
+    /// Informe de seguridad C1: entradas muy largas colgaban el traductor y la pregunta no
+    /// quedaba registrada. Ahora se responde enseguida con el motivo.
+    func testPreguntaDemasiadoLargaRespondeEnseguida() throws {
+        let bd = try bdCompleta()
+        let inicio = Date()
+        let (r, traza) = traducir(Array(repeating: "naves", count: 5_000).joined(separator: " "), bd: bd)
+        XCTAssertLessThan(Date().timeIntervalSince(inicio), 5)
+        XCTAssertNil(r.kethari)
+        XCTAssertEqual(r.motivo, "pregunta demasiado larga (5000 palabras; máximo 40)")
+        XCTAssertEqual(traza.fases.last?.nombre, Pipeline.Fase.limite)
+    }
+
+    func testPalabraDemasiadoLargaRespondeEnseguida() throws {
+        let bd = try bdCompleta()
+        let inicio = Date()
+        let (r, traza) = traducir(String(repeating: "a", count: 2_000) + " llegan", bd: bd)
+        XCTAssertLessThan(Date().timeIntervalSince(inicio), 5)
+        XCTAssertNil(r.kethari)
+        XCTAssertEqual(r.motivo, "palabra demasiado larga (2000 letras; máximo 30) en la columna 1")
+        XCTAssertEqual(traza.fases.last?.nombre, Pipeline.Fase.limite, "segundo informe, N7")
+    }
+
+    /// Segundo informe, N6: el límite contaba espacios; 80 palabras unidas por comas pasaban.
+    func testElLimiteCuentaPalabrasRealesNoEspacios() throws {
+        let r = traducir(Array(repeating: "naves", count: 80).joined(separator: ","), bd: try bdCompleta()).registro
+        XCTAssertNil(r.kethari)
+        XCTAssertEqual(r.motivo, "pregunta demasiado larga (80 palabras; máximo 40)")
+    }
+
+    /// Segundo informe, N9: las raíces irregulares aceptaban formas inventadas ("dicimos").
+    /// Y el resto de M3: "compran" se corregía a "comeran", una forma sin traducción.
+    func testNoSeAceptanNiSeCorrigenFormasInventadas() throws {
+        let bd = try bdCompleta()
+        for (pregunta, palabra) in [("Nosotros dicimos paz", "dicimos"), ("Ellos tienemos paz", "tienemos"),
+                                    ("Las naves compran agua", "compran")] {
+            let r = traducir(pregunta, bd: bd).registro
+            XCTAssertTrue(r.correcciones.isEmpty, "\(pregunta): \(r.correcciones)")
+            XCTAssertNil(r.kethari, pregunta)
+            XCTAssertTrue(r.motivo?.contains("palabra desconocida '\(palabra)'") == true, "\(pregunta): \(r.motivo ?? "")")
+        }
+        // Las formas reales siguen reconociéndose y no se transmiten porque no tienen traducción.
+        for (pregunta, verbo) in [("Ellos dicen paz", "decir"), ("Ellos tuvieron paz", "tener")] {
+            let r = traducir(pregunta, bd: bd).registro
+            XCTAssertNil(r.kethari, pregunta)
+            XCTAssertTrue(r.motivo?.contains(verbo) == true, "\(pregunta): \(r.motivo ?? "")")
+        }
+    }
+
+    /// Informe de seguridad M3: el corrector cambiaba palabras reales que el manual no
+    /// traduce ("llevan" → "llegan") y se transmitía otro mensaje. Ahora se reconocen y
+    /// la pregunta no sale, con un motivo que dice qué palabra no tiene traducción.
+    func testPalabrasRealesSinTraduccionNoSeCambianPorOtras() throws {
+        let bd = try bdCompleta()
+
+        let llevan = traducir("Las naves no llevan agua", bd: bd).registro
+        XCTAssertTrue(llevan.correcciones.isEmpty, "\(llevan.correcciones)")
+        XCTAssertNil(llevan.kethari)
+        XCTAssertNil(llevan.ozh)
+        XCTAssertTrue(llevan.motivo?.contains("llevar") == true, llevan.motivo ?? "")
+
+        let tienen = traducir("¿Tienen agua?", bd: bd).registro
+        XCTAssertTrue(tienen.correcciones.isEmpty, "\(tienen.correcciones)")
+        XCTAssertNil(tienen.kethari)
+        XCTAssertTrue(tienen.motivo?.contains("tener") == true, tienen.motivo ?? "")
+
+        // Antes "del" se corregía a "el". Ahora no se toca y la frase no se transmite.
+        let del = traducir("Las naves de la estrella del planeta llegan", bd: bd).registro
+        XCTAssertTrue(del.correcciones.isEmpty, "\(del.correcciones)")
+        XCTAssertNil(del.kethari)
+        XCTAssertNil(del.ozh)
+        XCTAssertTrue(del.motivo?.contains("palabra desconocida") == true, del.motivo ?? "")
+    }
+
+    func testLosErroresDeEscrituraSeSiguenCorrigiendo() throws {
+        let bd = try bdCompleta()
+        XCTAssertEqual(traducir("¿Cuándo llegarán nuestras cinco nabes?", bd: bd).registro.correcciones,
+                       [Correccion(original: "nabes", corregida: "naves", distancia: 1)])
+        XCTAssertEqual(traducir("NO QUREMOS AGUA", bd: bd).registro.kethari, "anir dahl nuthal")
     }
 
     // MARK: - No se inventa nada (condición 3)
@@ -102,6 +211,20 @@ final class PipelineTests: XCTestCase {
         XCTAssertTrue(r.motivo?.contains("ʔoka ʔasur mar wis") == true, "el motivo dice qué se rechazó: \(r.motivo ?? "")")
         let ozh = traza.fases.first { $0.nombre == Pipeline.Fase.ozh }
         XCTAssertEqual(ozh?.salida, "ʔoka ʔasur mar wis", "el intento queda en la traza")
+    }
+
+    /// Informe de seguridad 3, R1: estas preguntas dejaron de salir en Kethari porque el
+    /// validador no leía bien el posesivo del sujeto cuando además hay objeto.
+    func testPosesivoEnElSujetoConObjetoSaleEnKethari() throws {
+        let bd = try bdCompleta()
+        for pregunta in [
+            "Sus naves quieren un mensaje", "Mis naves esperan la paz",
+            "Tu nave envió un mensaje", "Nuestras naves vieron su planeta",
+        ] {
+            let r = traducir(pregunta, bd: bd).registro
+            XCTAssertNotNil(r.kethari, "\(pregunta): \(r.motivo ?? "")")
+            XCTAssertTrue(r.validaK, pregunta)
+        }
     }
 
     // MARK: - Traza

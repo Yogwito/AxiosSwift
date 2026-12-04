@@ -8,3 +8,7 @@ xcuserdata/
 # Copias que deja la compilación en la raíz (el esquema real está en Sources/AxiosCore/Recursos/)
 /Info.plist
 /schema.sql
+
+# Archivos que SQLite deja junto a la BD en modo WAL
+*.db-wal
+*.db-shm

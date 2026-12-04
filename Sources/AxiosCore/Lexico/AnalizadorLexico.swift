@@ -52,6 +52,12 @@ public enum AnalizadorLexico {
     static func clase(_ c: Character) -> Clase {
         if c == "¿" || c == "?" { return .signo }
         if c.isASCII && c.isNumber { return .digito }
+        // La diéresis del español solo va sobre la u, y el normalizador ya la quitó: una
+        // letra que aún la lleva ("navës") no es del español (informe de seguridad 2, B6).
+        if c.isLetter
+            && String(c).decomposedStringWithCanonicalMapping.unicodeScalars.contains("\u{0308}") {
+            return .otro
+        }
         if c.isLetter { return .letra }
         if c.isWhitespace { return .espacio }
         return .otro

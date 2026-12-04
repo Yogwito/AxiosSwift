@@ -223,6 +223,68 @@ final class CLITests: XCTestCase {
         XCTAssertEqual(registradas.map(\.motivo), ["pregunta vacía", "pregunta vacía"])
     }
 
+    // MARK: - Límite de longitud de la pregunta
+
+    /// Traductor falso que cuenta cuántas veces se le llama.
+    private final class Contador {
+        var llamadas = 0
+        var traductor: CLI.Traductor {
+            { [self] pregunta, bd, _ in
+                llamadas += 1
+                return RegistroPregunta(fecha: bd.reloj(), original: pregunta, motivo: "traducida")
+            }
+        }
+    }
+
+    func testPreguntaDe499Y500CaracteresSeTraduce() throws {
+        for n in [499, CLI.longitudMaxima] {
+            let contador = Contador()
+            let (cli, bd) = try nuevaCLI(traductor: contador.traductor)
+            let salida = cli.ejecutar(["traducir", String(repeating: "a", count: n)])
+            XCTAssertEqual(contador.llamadas, 1, "\(n) caracteres")
+            XCTAssertFalse(salida.contains("demasiado larga"), salida)
+            XCTAssertEqual(bd.preguntas(desde: nil).map(\.motivo), ["traducida"])
+        }
+    }
+
+    /// Con 501 caracteres no se traduce (C1 del barrido: una entrada larga tardaba
+    /// minutos), pero la pregunta se registra completa con el motivo.
+    func testPreguntaDe501CaracteresSeRegistraSinTraducir() throws {
+        let contador = Contador()
+        let (cli, bd) = try nuevaCLI(traductor: contador.traductor)
+        let larga = String(repeating: "a", count: CLI.longitudMaxima + 1)
+        let salida = cli.ejecutar(["traducir", larga])
+
+        XCTAssertEqual(contador.llamadas, 0)
+        XCTAssertTrue(salida.contains("Motivo:  pregunta demasiado larga (501 caracteres; máximo 500)"), salida)
+        let r = try XCTUnwrap(bd.preguntas(desde: nil).first)
+        XCTAssertEqual(r.original, larga)
+        XCTAssertEqual(r.motivo, "pregunta demasiado larga (501 caracteres; máximo 500)")
+        XCTAssertNil(r.kethari)
+        XCTAssertNil(r.ozh)
+    }
+
+    /// Informe de seguridad 3, N7: el límite de 500 caracteres no dejaba la fase
+    /// `[limite]` en la traza, como sí hacen los límites de palabras y de letras del pipeline.
+    func testLimiteDeCaracteresDejaLaFaseLimiteEnLaTraza() throws {
+        let (cli, bd) = try nuevaCLI(traductor: Contador().traductor)
+        let larga = String(repeating: "a", count: CLI.longitudMaxima + 1)
+        let linea = "[limite] error · pregunta demasiado larga (501 caracteres; máximo 500)"
+
+        let salida = cli.ejecutar(["traducir", larga, "--traza"])
+        XCTAssertTrue(salida.contains(linea), salida)
+        let r = try XCTUnwrap(bd.preguntas(desde: nil).first)
+        XCTAssertTrue(r.traza?.contains("limite") == true, r.traza ?? "")
+    }
+
+    /// Los espacios de los extremos no cuentan, igual que para la pregunta vacía.
+    func testLosEspaciosDeLosExtremosNoCuentan() throws {
+        let contador = Contador()
+        let (cli, _) = try nuevaCLI(traductor: contador.traductor)
+        _ = cli.ejecutar(["traducir", "   " + String(repeating: "a", count: CLI.longitudMaxima) + "   "])
+        XCTAssertEqual(contador.llamadas, 1)
+    }
+
     func testTraducirConTrazaMuestraLasFases() throws {
         let (cli, _) = try nuevaCLI()
         let salida = cli.ejecutar(["traducir", "cuando llegan", "--traza"])
@@ -376,5 +438,103 @@ final class CLITests: XCTestCase {
         XCTAssertTrue(ayer.hasPrefix("Fecha no válida: 'ayer'"), ayer)
         XCTAssertTrue(cli.ejecutar(["historial", "desde", "2026-13-45"]).hasPrefix("Fecha no válida"))
         XCTAssertEqual(cli.ejecutar(["historial", "hasta", "2026-01-01"]), "Uso: historial [desde AAAA-MM-DD]")
+    }
+
+    // MARK: - Robustez (informe de seguridad 2: B2, B3)
+
+    /// B2: el formateador aceptaba "26-1-1" (año 26) y " 2026-12-03". La fecha debe
+    /// tener exactamente la forma AAAA-MM-DD y existir.
+    func testFechasMalFormadasSeRechazan() throws {
+        let (cli, _) = try nuevaCLI()
+        for fecha in ["26-1-1", " 2026-12-03", "2026-12-03 ", "2026-1-1", "2026-02-30", "02026-12-03", "2026/12/03"] {
+            let h = cli.ejecutar(["historial", "desde", fecha])
+            XCTAssertTrue(h.hasPrefix("Fecha no válida"), "historial \(fecha): \(h)")
+            let r = cli.ejecutar(["retro", "kethari", "iresh kumesh vinok", "--fecha", fecha])
+            XCTAssertTrue(r.hasPrefix("Fecha no válida"), "retro \(fecha): \(r)")
+        }
+        XCTAssertEqual(cli.ejecutar(["historial", "desde", "2026-12-03"]), "No hay preguntas registradas.")
+    }
+
+    /// B3: la CLI salía siempre con código 0. Ahora un error de uso, una orden
+    /// desconocida o un archivo que no se puede cargar dan código 1.
+    func testCodigoDeSalida() throws {
+        let (cli, _) = try nuevaCLI()
+        let inexistente = rutaSistema(FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+
+        XCTAssertEqual(cli.ejecutarConCodigo(["ayuda"]).codigo, 0)
+        XCTAssertEqual(cli.ejecutarConCodigo([]).codigo, 0)
+        XCTAssertEqual(cli.ejecutarConCodigo(["foo"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["cargar"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["cargar", inexistente]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["historial", "desde", "ayer"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["validar"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["palabra"]).codigo, 1)
+        XCTAssertEqual(cli.ejecutarConCodigo(["historial"]).codigo, 0)
+        // Una pregunta sin traducción o una frase inválida son respuestas, no errores.
+        XCTAssertEqual(cli.ejecutarConCodigo(["traducir", "cuando llegan"]).codigo, 0)
+        XCTAssertEqual(cli.ejecutarConCodigo(["validar", "kethari", "vin kum"]).codigo, 0)
+        // El texto es el mismo que devuelve ejecutar.
+        XCTAssertEqual(cli.ejecutarConCodigo(["foo"]).salida, cli.ejecutar(["foo"]))
+    }
+
+    func testCargarArchivoBinarioDaCodigoDeError() throws {
+        let (cli, _) = try nuevaCLI()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".bin")
+        try Data([0xFF, 0xFE, 0x00, 0xC3, 0x28]).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let r = cli.ejecutarConCodigo(["cargar", rutaSistema(url)])
+        XCTAssertEqual(r.codigo, 1, r.salida)
+        XCTAssertTrue(r.salida.hasPrefix("Error al cargar"), r.salida)
+    }
+
+    // MARK: - Auditoría de robustez
+
+    /// M2: si registrar falla no se muestra ninguna traducción (lo que se muestra está
+    /// registrado) y la orden termina con error.
+    func testSiNoSePuedeRegistrarNoSeMuestraLaTraduccion() throws {
+        let falso: CLI.Traductor = { pregunta, bd, _ in
+            RegistroPregunta(
+                fecha: bd.reloj(), original: pregunta, kethari: "kom vinime ka", ozh: "ʔasur mar oruvi wem",
+                validaK: true, validaO: true
+            )
+        }
+        let (cli, bd) = try nuevaCLI(traductor: falso)
+        try bd.prohibirEscrituras()
+
+        let r = cli.ejecutarConCodigo(["traducir", "¿Cuándo llegan?", "--traza"])
+
+        XCTAssertNotEqual(r.codigo, 0)
+        XCTAssertFalse(r.salida.contains("Kethari:"), r.salida)
+        XCTAssertFalse(r.salida.contains("Ozh:"), r.salida)
+        XCTAssertFalse(r.salida.contains("kom vinime ka"), r.salida)
+        XCTAssertTrue(r.salida.hasPrefix("Error: no se pudo registrar la pregunta ("), r.salida)
+        XCTAssertTrue(r.salida.hasSuffix("). No se transmite nada."), r.salida)
+    }
+
+    /// Sin la carpeta data/, un solo mensaje claro y código de error.
+    func testInicializarSinCarpetaDataDaUnSoloMensaje() throws {
+        let bd = try BaseDatos(ruta: ":memory:")
+        let otro = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let cli = CLI(bd: bd, raizDatos: otro.appendingPathComponent("data"))
+
+        let r = cli.ejecutarConCodigo(["inicializar"])
+
+        XCTAssertEqual(r.codigo, 1)
+        XCTAssertEqual(r.salida, "No encuentro la carpeta data/ en \(otro.path). Ejecute desde la raíz del repo.")
+        XCTAssertEqual(try bd.contarFilas("carga"), 0)
+    }
+
+    /// Un inicializar limpio no da avisos: "un" es artículo y numeral, "-amos" presente y
+    /// pasado, y eso no es un cambio de categoría.
+    func testInicializarNoDaAvisosNiActualizaciones() throws {
+        let (cli, _) = try nuevaCLI()
+        let primera = cli.ejecutar(["inicializar"])
+        XCTAssertFalse(primera.contains("avisos:"), primera)
+        XCTAssertFalse(primera.contains("actualizadas: 1"), primera)
+
+        let segunda = cli.ejecutar(["inicializar"])
+        XCTAssertFalse(segunda.contains("avisos:"), segunda)
+        XCTAssertEqual(segunda.components(separatedBy: "  nuevas: 0").count - 1, 6, segunda)
+        XCTAssertEqual(segunda.components(separatedBy: "  actualizadas: 0").count - 1, 6, segunda)
     }
 }

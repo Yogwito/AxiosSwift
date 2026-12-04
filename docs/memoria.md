@@ -93,10 +93,18 @@ función tiene cada sintagma y cómo se llena el árbol.
   queda omitido. "¿Vieron nuestras naves?" → S: omitido (ellos) · O: nuestras naves;
   "Enviaron las naves un mensaje" → S: las naves · O: un mensaje. Los pronombres y los
   interrogativos sin nombre ("quién") no cambian. Los verbos intransitivos (llegar,
-  venir, hablar, ir) y copulativos (ser, estar) deciden solo por concordancia ("Llegarán
+  venir, ir), ambitransitivos (hablar: admite objeto pero no lo exige) y copulativos
+  (ser, estar) deciden solo por concordancia ("Llegarán
   15 naves", "¿Dónde están mis naves?"). Si una forma tiene varios lemas ("fue"), tienen
   que ser todos transitivos; un verbo sin fila cuenta como intransitivo. "esperar" está
   marcado como transitivo, así que "Esperan las naves" se lee "(ellos) esperan las naves".
+  **Objeto con verbo intransitivo.** Un verbo con `tr=intransitivo` no lleva objeto: si
+  sobra un sintagma detrás que no es el sujeto, es un error con la columna de ese
+  sintagma, que se muestra entero ("Llegan las naves un mensaje" → "el verbo 'llegan' no
+  lleva objeto: sobra 'un mensaje'"). En "ir a + infinitivo" se nombra el infinitivo. Con
+  varios lemas ("fue": ser o ir) tienen que ser todos intransitivos. Los ambitransitivos
+  ("Hablamos la paz") y los copulativos ("¿Es él una criatura?") sí admiten el sintagma.
+  Límite conocido: un interrogativo de objeto no se rechaza ("¿A quién llegan ustedes?").
 - **R5. Función del interrogativo**, según el rasgo `f` de `vocab_es`:
   `f=circunstancial` (cuándo, dónde) → circunstancial; `f=objeto` (qué) → objeto;
   `f=sujeto` (quién, cuántos) → sujeto si no hay otro sujeto, no lleva `PREP` delante y
@@ -107,10 +115,20 @@ función tiene cada sintagma y cómo se llena el árbol.
   concordar, el interrogativo es 3.ª persona con el número de su nombre ("cuántas naves")
   o, si no lleva, el de su rasgo `n` (quién: singular). Con `f=objeto` y un nombre detrás,
   ese nombre es el objeto ("¿Cuántos ciclos…?"); los circunstanciales no llevan nombre.
+  **"qué" con verbo intransitivo.** Un verbo con `tr=intransitivo` (llegar, venir, ir) no
+  tiene objeto, así que "qué" solo puede ser el sujeto: "¿Qué llegó?" → sujeto
+  interrogativo, sin reponer "él" (`kel vinok ka`). Vale cuando "qué" va solo (sin
+  preposición ni nombre) y no hay ningún otro sintagma; "qué" sin nombre es singular, así
+  que "¿Qué llegaron?" es un error con la columna del verbo ("'qué' sin nombre pide el verbo
+  en singular"). "hablar" es `ambitransitivo`, así que "¿Qué habla?" sigue preguntando
+  por el objeto. Límites conocidos: con un sujeto en la frase ("¿Qué llegó él?") "qué"
+  sigue siendo objeto, y en Ozh "¿Qué llegó?" queda sin traducción, porque el validador
+  solo acepta sin otro sujeto los interrogativos de `interrogativo_sujeto` (wis).
 - **R6. Lecturas ambiguas de la morfología.** Primero se quedan las lecturas del verbo
   que concuerdan con el sujeto (explícito o interrogativo); si queda más de una, se usa la
   primera en el orden de los datos ("enviamos" → presente). Si ninguna concuerda, es un
-  error de concordancia con su columna. Con los posesivos igual: "su" → primer candidato.
+  error de concordancia con su columna. Con los posesivos igual: "su" → primer candidato
+  de `vocab_es`, que es *ustedes* (ver R11).
   Sin tildes "llego" es "llego" (1.ª del presente) o "llegó" (3.ª del pasado), y lo mismo
   "envio", "hablo", "escucho", "espero" y "visito": la fila de `-ó` va antes que la de
   `-o` en `vocab_es`, así que sin sujeto se lee la 3.ª persona del pasado ("¿Cuándo
@@ -131,7 +149,12 @@ función tiene cada sintagma y cómo se llena el árbol.
 - **R10. Negación.** `NEG` delante del verbo da polaridad negativa, también delante del
   futuro con "ir a" ("no van a llegar").
 - **R11. Posesivos.** El poseedor es el pronombre del lema del posesivo ("nuestro" →
-  *nosotros*), con la persona y el número de la fila de ese pronombre.
+  *nosotros*), con la persona y el número de la fila de ese pronombre. "su" y "sus"
+  tienen varios poseedores posibles (`su|ustedes,él,ellos,usted`) y la frase no dice
+  cuál; se usa el primero, *ustedes*, porque todas las preguntas van dirigidas a los
+  alienígenas: "Queremos su planeta" → `anir ulesh vael thal` / `lom zi ʔenka thüm shavi`.
+  Para hablar de un tercero hay que nombrarlo ("el planeta de ellos" queda fuera del
+  alcance de la BNF) o reordenar los candidatos en los datos, sin recompilar.
 - **R12. Palabras que coinciden sin tildes.** Las claves no tienen tildes, así que "el" y
   "él", "tu" y "tú" son la misma palabra. Si el token siguiente es `NUM` o `SUST`, es
   `ART` o `POS`; si no, es `PRON` ("el mensaje" / "¿Es él…?"). Si una palabra tiene
@@ -174,8 +197,11 @@ case .failure(let error):   print(error.texto())   // "columna 10: palabra desco
 
 Cada no terminal es una función con el mismo nombre y su regla BNF en el comentario. El
 análisis no retrocede: cada función mira el token actual (y en R12 el siguiente) para
-decidir qué alternativa seguir. Antes de empezar, `entrada()` comprueba que todas las
-palabras tengan alguna categoría; la primera que no, es un error con su columna.
+decidir qué alternativa seguir. Antes de empezar se comprueba que todas las palabras
+tengan alguna categoría; la primera que no, es un error con su columna. El parser
+clasifica las palabras en orden y **para en la primera desconocida** (fallo rápido): las
+que van detrás no se analizan, porque el error ya está decidido y clasificar una entrada
+larga entera costaba minutos.
 
 Los no terminales devuelven estructuras intermedias (`SNAnalizado`, `VerboAnalizado`…)
 que conservan el token y los datos de concordancia, y al final `construir` aplica las
@@ -217,8 +243,8 @@ Cada paso de P2 agrega una fase a la traza (`axios traducir "…" --traza`):
 
 | Fase | Qué muestra |
 |---|---|
-| `morfologia` | Las lecturas de cada palabra: verbo con sus rasgos (todas si es ambigua, separadas por "/"), `inf` si es infinitivo, `+pl` si es un sustantivo en plural, "—" si no tiene ninguna |
-| `clasificacion` | Los terminales de la BNF de cada token; una palabra ambigua muestra todas sus categorías ("el PRON/ART") y una sin categoría, "desconocida" |
+| `morfologia` | Las lecturas de cada palabra: verbo con sus rasgos (todas si es ambigua, separadas por "/"), `inf` si es infinitivo, `+pl` si es un sustantivo en plural, "—" si no tiene ninguna, y "sin analizar" si va detrás de la primera palabra desconocida |
+| `clasificacion` | Los terminales de la BNF de cada token; una palabra ambigua muestra todas sus categorías ("el PRON/ART"), una sin categoría "desconocida" y una que va detrás de la primera desconocida "sin analizar" |
 | `sintaxis` | El recorrido: cada no terminal visitado con el token donde empezó. Es la derivación por la BNF; si hay un error, termina en el no terminal donde falló |
 | `arbol` | `Oracion.texto()`, o `error · columna N: motivo` |
 
@@ -234,9 +260,12 @@ clases de caracteres de Unicode.
 | `¿Cuándo vendrán?` | sin tildes; "¿" y "?" se conservan | `¿cuando vendran?` |
 | `AÑO` | la ñ se conserva (es otra letra) | `año` |
 | `cu´ando` | acento suelto de otro teclado: se quita sin separar | `cuando` |
+| `pingüino`, `navës` | la diéresis solo se quita de la u; en otra letra se deja y la rechaza el analizador léxico con su columna | `pinguino`, `navës` |
 | `¿¿llegan???` | signos de pregunta repetidos cuentan como uno | `¿llegan?` |
 | `¡Queremos paz!`, `naves,llegan.` | otra puntuación separa palabras | `queremos paz`, `naves llegan` |
-| `9.999 naves` | entre dos cifras, la puntuación es separador de miles | `9999 naves` |
+| `9.999 naves` | un punto con exactamente tres cifras detrás es separador de miles | `9999 naves` |
+| `1,5 naves`, `3.14`, `3-4`, `-5`, `5%`, `5-` | cualquier otro signo pegado a un número se deja; lo rechaza el analizador léxico, nunca se adivina otra cantidad | `1,5 naves` |
+| `llegaron 15.`, `(15) naves`, `¡15!` | la puntuación normal de la frase alrededor de un número sigue separando | `llegaron 15`, `15 naves` |
 | `  cuando \t llegan ` | un solo espacio entre palabras, sin espacios en los extremos | `cuando llegan` |
 | `nave$` | un símbolo que no es puntuación se deja; lo rechaza el analizador léxico | `nave$` |
 
@@ -342,8 +371,22 @@ corregir(palabra):
   ese final: "lelgaron" termina en "-aron", así que se prueba "llegaron" (llegar + -aron),
   y gana con distancia 2.
 - **Umbral según la longitud:** dos cambios en una palabra corta ya la convierten en otra.
-  Por eso "tienen" (6 letras, "tener" no está en los datos) no se cambia por "venen"
-  (distancia 2): se deja igual y el sintáctico la rechaza como desconocida.
+  Por eso "tienen" (6 letras) no se cambia por "venen" (distancia 2).
+- **Palabras reales que el manual no traduce:** Levenshtein no distingue un error de una
+  palabra correcta que el sistema no conoce, y "llevan" se cambiaba por "llegan". El archivo
+  `data/espanol_sin_traduccion_v0.7.txt` (formato `vocab_es`) declara palabras frecuentes sin
+  traducción: verbos como llevar, dar o tener y palabras como "de", "del" o "en". Las formas
+  irregulares van completas (tiene, dijo…), porque una raíz irregular valdría para todas las
+  personas ("tien-" daría "tienemos"). El corrector las reconoce y no las toca; un verbo llega
+  al generador, que explica que no tiene traducción, y las demás dan "palabra desconocida".
+- **Solo corrige hacia palabras que se pueden traducir:** las candidatas (del vocabulario o
+  generadas) tienen que tener forma en Kethari u Ozh, o ser gramaticales (artículos,
+  pronombres, interrogativos). Así "compran" no se cambia por "comeran" ni "tienemos" por
+  "tienes": corregir hacia una palabra que no se traduce no ayuda y confunde.
+- **Límite de tamaño:** las palabras de más de 30 letras no se intentan corregir. Con eso, y
+  con el índice de `vocab_es`, se prueban todos los finales de la palabra sin coste. El
+  vocabulario útil (y sus verbos y sustantivos traducibles) se calcula una sola vez por
+  pregunta, y solo si alguna palabra hay que corregirla (`Corrector.Vocabulario`).
 - **No altera palabras válidas:** antes de buscar candidatas se pregunta a
   `Morfologia.reconoce`, así "vendrán", "fue" o "enviaron" no se tocan.
 - **Si no sabe, no cambia nada:** una palabra muy distinta o con dos candidatas a la
@@ -529,12 +572,39 @@ en cascada con su señal.
 
 **vocab_es.** Vocabulario español con lema, categoría y rasgos (por ejemplo persona,
 número y tiempo de un verbo conjugado). Lo usan el corrector ortográfico y el análisis
-morfológico para reconocer palabras de la pregunta.
+morfológico para reconocer palabras de la pregunta. `BaseDatos` la lee una sola vez y la
+guarda en memoria indexada por la clave sin tildes (`entradasEspanol`): la morfología y el
+corrector la consultan una vez por cada corte posible de cada palabra, y leer la tabla
+entera en cada consulta hacía que una palabra larga tardara minutos. El índice se descarta
+en cualquier escritura de `vocab_es` y al deshacer una transacción, así nunca muestra algo
+distinto de lo que hay en la BD.
 
 **pregunta.** Historial de traducciones: la pregunta original, su versión normalizada,
 las correcciones ortográficas aplicadas (JSON), el resultado en cada lengua, si cada
 traducción pasó la validación, el motivo si no, y la traza de las fases. El índice por
 `fecha` sirve a la orden `historial desde <fecha>`.
+
+**Apertura, concurrencia e integridad.** Cada orden de la CLI es un proceso con su propia
+conexión, y dos órdenes pueden coincidir (dos terminales, o un `cargar` largo mientras se
+traduce). Al abrir, `BaseDatos` hace cuatro cosas. `sqlite3_busy_timeout` de 5 s: si otra
+conexión está escribiendo, se espera a que termine en vez de fallar con "database is
+locked", y las transacciones empiezan con `BEGIN IMMEDIATE` para pedir la escritura al
+principio. `PRAGMA journal_mode=WAL`: quien lee no bloquea a quien escribe ni al revés, así
+`historial` y `palabra` funcionan durante una carga; el modo queda guardado en el archivo, y
+si no se puede activar se sigue en el modo por defecto. `PRAGMA user_version`: `schema.sql`
+solo se ejecuta si vale menos de 1 (el esquema actual), así abrir no pide la escritura en
+cada orden; una BD anterior sin `user_version` pasa una vez por el esquema
+(`CREATE ... IF NOT EXISTS`) y queda marcada. `PRAGMA quick_check`: si la BD está dañada se
+dice al abrir ("La base de datos está dañada (…). Bórrela y ejecute `axios inicializar`."),
+porque las lecturas tratan un error como "no hay filas" y una página rota daba respuestas
+falsas. Antes de `exit()` el programa llama a `BaseDatos.cerrar()`: al cerrar la última
+conexión, SQLite pasa el `-wal` al archivo principal y borra `-wal` y `-shm`, así
+`axios.db` queda completa por sí sola (`exit()` no ejecuta `deinit`, y sin esa llamada todo
+quedaba en el `-wal`). Si el archivo o su carpeta no se pueden escribir, la BD se abre solo
+para leer: inmutable si no hay un `-wal` con datos (en modo WAL, SQLite no podría leerla de
+otra forma en una carpeta de solo lectura) y en solo lectura normal si lo hay (un proceso
+que no cerró), porque "inmutable" ignoraría el `-wal` y se leería una BD vieja o vacía.
+Al registrar, la pregunta se guarda con 1.000 caracteres como máximo y la traza con 20.000.
 
 ### Versionado de léxico y reglas
 
@@ -603,7 +673,11 @@ Restricciones que se comprueban además de la gramática:
 - Cada cifra debe existir en Kethari y el valor debe ser menor que base^6.
 - El verbo va al final; solo puede seguirle la `<preg>`.
 - Un pronombre seguido de un nombre es poseedor + nombre cuando ya hay sujeto; si es el
-  primer sintagma, el pronombre es el sujeto (`ir yorr mi ka` → `[S ir] [O yorr]`).
+  primer sintagma, el pronombre es el sujeto (`ir yorr mi ka` → `[S ir] [O yorr]`), salvo
+  que así sobre un sintagma: entonces es el poseedor del sujeto (`ulesh kumesh ombra thal`
+  → `[S ulesh kumesh] [O ombra]`, "sus naves quieren un mensaje").
+- Antes del verbo caben como mucho el sujeto y un objeto (solo el objeto si el
+  interrogativo es el sujeto).
 
 Análisis de afijos: primero se busca la palabra completa en el léxico (así los pronombres
 plurales, que el manual define como palabras propias, no se confunden con raíz + plural);
@@ -730,7 +804,7 @@ Cómo cumple las tres condiciones de Axios:
 
 | Condición | Qué hace el pipeline |
 |---|---|
-| 1. Ninguna pregunta se pierde | Siempre devuelve un `RegistroPregunta`. Si una fase falla, el motivo dice cuál y en qué columna ("error léxico: columna 14: carácter no válido '$'") |
+| 1. Ninguna pregunta se pierde | Siempre devuelve un `RegistroPregunta`. Si una fase falla, el motivo dice cuál y en qué columna ("error léxico: columna 14: carácter no válido '$'"). Una pregunta de más de 40 palabras (contadas después del analizador léxico, no por espacios) o con una palabra de más de 30 letras se responde enseguida con ese motivo, en el mismo formato que el límite de caracteres de la CLI ("pregunta demasiado larga (41 palabras; máximo 40)"), y deja la fase `[limite]` en la traza |
 | 2. No sale lo que no se puede volver a leer | Cada traducción pasa por su validador; si la rechaza, esa lengua queda sin traducción (no se imprime ni se guarda) y el motivo dice por qué y qué se intentó; el intento queda en la traza |
 | 3. No se inventa nada | Si el generador retuvo alguna palabra sin respaldo, esa lengua queda sin traducción y el motivo explica la palabra. La otra lengua sale igual |
 
@@ -833,6 +907,36 @@ español por todo el pipeline con los datos reales: números en base 6 y 10 (6, 
 12) y posesivos delante y detrás, también en una pregunta. Los casos de error están en `DesconocidasTests`, `GeneradorKethariTests`,
 `GeneradorOzhTests` y `NumerosTests`.
 
+### Base de datos y cargador (P4)
+
+Ataques de la auditoría de robustez de la base de datos (bitácora del 2026-12-03, "Blindaje
+de la base de datos"). Cada fila tiene su test, que falla si se desactiva el arreglo.
+
+| Ataque | Antes | Ahora |
+|--------|-------|-------|
+| Cargar una palabra de miles de letras en el léxico y traducir con una errata | El corrector tardaba 24 s con 8.000 letras y días con 1 MB | Error de línea "palabra de más de 30 letras" (`Corrector.maximoLetras`); la pregunta tarda lo normal |
+| Cargar `nave\|kumo\|gor\|sustantivo` con el manual ya cargado | Dos formas vigentes; la traducción cambiaba sin aviso | Error de línea "'nave' ya es 'kum' en kethari; para cambiarla use CORRECCION"; nada cambia |
+| Regla `base` 0, 1, -5, 999 o "abc" | Se cargaba; luego el número no se traducía | Error de línea con el rango del validador (2 a 10) |
+| `cargar` de una carpeta o de un archivo sin permiso de lectura | "no se encontró el archivo" | "es una carpeta, no un archivo" / "sin permiso de lectura" |
+| Señal con voz inventada (`pepito`, `es`) | Se guardaba | Error de línea: kethari, ozh o desconocida |
+| `vocab_es` con la misma forma y categoría vacía dos veces | Dos filas | Una fila (comparación con `IS`) |
+| Línea con un carácter nulo | Se guardaba cortada en el NUL | Error de línea "carácter nulo en la línea" |
+| Un millón de líneas rotas | 74 MB de salida y 69 MB en `carga.errores` | Los primeros 50 errores y "…y N más"; `errores: N` es el total |
+| Cambiar lema o rasgos en `vocab_es` y volver a cargar | "omitidas": el cambio no llegaba a una BD ya creada | Se actualiza y cuenta como `actualizadas`; un cambio de categoría al recargar el mismo archivo da un aviso |
+| `traducir`, `historial` o `palabra` durante un `cargar` grande | "database is locked" al abrir | `historial` y `palabra` leen sin esperar (WAL). `traducir` espera hasta 5 s para registrar; si la carga dura más (300.000 señales: 26 s), no muestra nada y da "no se pudo registrar … No se transmite nada.", código 1 |
+| 40 `traducir` a la vez | 1 de 40 registradas (dos a la vez: ~70 % perdidas) | 40 de 40 (`busy_timeout`) |
+| `chmod 444 axios.db` y traducir | Mostraba la traducción y luego "no se pudo registrar" | Solo "Error: no se pudo registrar la pregunta (…). No se transmite nada.", código 1 |
+| Dañar una página de la BD sin tocar la cabecera | "palabra desconocida" o una corrección inventada, registrada como buena | No se abre: "La base de datos está dañada (…). Bórrela y ejecute `axios inicializar`." |
+| BD en una carpeta `chmod 555` (también con un `-wal` pendiente de un `kill -9`) | Se leía (modo por defecto) | Se sigue leyendo aunque esté en WAL; escribir da error |
+| `traducir` con 100.000 caracteres | Rechazada, pero guardada entera dos veces | Rechazada; se guardan 1.000 caracteres y la traza recortada |
+| `inicializar` fuera de la raíz del repo | Seis errores "no se encontró el archivo" | Un mensaje: `No encuentro la carpeta data/ en <ruta>. Ejecute desde la raíz del repo.` |
+
+Lo que ya resistía y se volvió a comprobar: inyección SQL en `traducir`, `palabra`,
+`historial`, `validar` y `retro` (todo va con `sqlite3_bind_*`), `Ctrl+C` o `kill -9` a mitad
+de un `cargar` (la carga es una transacción: al reabrir no queda nada a medias), `AXIOS_DB`
+apuntando a una carpeta inexistente o a un archivo que no es una BD (mensaje claro, código 1)
+y fechas imposibles en `historial desde`.
+
 ## Pruebas
 
 ### Pares pregunta → traducción (rúbrica #23)
@@ -887,7 +991,7 @@ la salida estándar.
 |-------|----------|
 | `traducir "<pregunta>" [--traza]` | Pasa la pregunta por `Pipeline.traducir`, muestra Kethari y Ozh (válida, rechazada o sin traducción) y el motivo, y la registra. Con `--traza`, antes muestra la salida de cada fase |
 | `cargar <archivo>` | Carga un archivo de léxico, reglas, vocabulario o señales y correcciones. El tipo se detecta por el contenido; informa nuevas, omitidas y errores con su línea |
-| `inicializar` | Carga en orden `lexico_v0.7`, `reglas_v0.7`, `vocab_es_v0.7`, `numeros_es_v0.7` y `senales_semana1` desde `./data` (la semana 2 va aparte, con `cargar`) |
+| `inicializar` | Carga en orden `lexico_v0.7`, `reglas_v0.7`, `vocab_es_v0.7`, `numeros_es_v0.7`, `espanol_sin_traduccion_v0.7` y `senales_semana1` desde `./data` (la semana 2 va aparte, con `cargar`) |
 | `historial [desde AAAA-MM-DD]` | Lista las preguntas registradas, con fecha, resultado y motivo |
 | `palabra <término>` | Lo vigente en las tres lenguas, todas las versiones con sus fechas y archivo, y las señales donde aparece (también con plural o negación) |
 | `validar <kethari\|ozh> "<frase>"` | El validador de esa lengua: estructura si es válida, motivo y columna si no |
@@ -905,8 +1009,11 @@ no escribe en la BD: siempre devuelve un `RegistroPregunta` (con traducciones o 
 motivo) y no lanza errores. Así:
 
 - no hay doble registro, porque solo hay un llamado a `registrar`;
-- se registran también la pregunta vacía (motivo "pregunta vacía", sin llegar al pipeline) y
-  las que fallan en cualquier fase;
+- se registran también la pregunta vacía (motivo "pregunta vacía", sin llegar al pipeline),
+  la de más de 500 caracteres sin contar los espacios de los extremos (`CLI.longitudMaxima`;
+  motivo "pregunta demasiado larga (N caracteres; máximo 500)", tampoco llega al pipeline
+  y deja la fase `[limite]` en la traza, como los límites del pipeline;
+  la frase más larga del alcance ronda los 120) y las que fallan en cualquier fase;
 - el pipeline se puede probar sin BD de escritura y la CLI con un traductor falso.
 
 Lo prueban `CLITests.testConElPipelineCadaPreguntaSeRegistraUnaVez` (cuenta las filas
@@ -917,7 +1024,14 @@ después de cada pregunta, incluidas las que fallan) y `testTraducirVacioSeRegis
 `pregunta.fecha` se guarda como instante (segundos desde 1970, sin zona). La CLI recibe la
 zona horaria en su `init` (`TimeZone.current` en el programa, UTC fija en los tests) y la usa
 para leer `desde AAAA-MM-DD` (el inicio de ese día en esa zona) y para mostrar las fechas.
-Una fecha mal escrita ("ayer", "2026-13-45") se rechaza con un mensaje, no se adivina.
+Una fecha mal escrita ("ayer", "2026-13-45", "26-1-1", "2026-1-5") se rechaza con un mensaje,
+no se adivina: tiene que ser exactamente `AAAA-MM-DD` y un día que exista. Lo mismo vale
+para `retro --fecha`.
+
+**Código de salida.** El programa termina con 0 si la orden se hizo (también cuando una
+frase es inválida o una pregunta no se pudo traducir: eso es una respuesta) y con 1 si la
+orden falló: orden desconocida, uso incorrecto, fecha mal escrita, archivo que no se pudo
+cargar o error al registrar. Así un script sabe si algo salió mal.
 
 ### Base de datos: `AXIOS_DB`
 

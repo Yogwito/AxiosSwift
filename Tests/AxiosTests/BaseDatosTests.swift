@@ -169,6 +169,45 @@ final class BaseDatosTests: XCTestCase {
         XCTAssertFalse(bd.existeForma("kum", lengua: .ozh))
     }
 
+    // MARK: - Índice de vocab_es en memoria
+
+    /// El índice se arma en la primera consulta; lo que se carga después tiene que verse.
+    func testIndiceVocabVeLoQueSeCargaDespuesDeConsultar() throws {
+        let bd = try nuevaBD(en: t0)
+        try bd.insertarVocab(forma: "van", lema: "ir", categoria: "verbo", rasgos: "p=3;n=pl;t=presente")
+        XCTAssertEqual(bd.entradasEspanol(forma: "van").count, 1)
+        XCTAssertEqual(bd.entradasEspanol(forma: "fue"), [])
+
+        let archivo = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vocab-\(UUID().uuidString).txt")
+        try "#vocab_es\nfue|ser,ir|verbo|p=3;n=sg;t=pasado\n".write(to: archivo, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: archivo) }
+        try bd.cargar(archivo: archivo)
+
+        XCTAssertEqual(bd.entradasEspanol(forma: "fue").first?.lemas, ["ser", "ir"])
+        XCTAssertEqual(bd.entradasEspanol(forma: "van").count, 1)
+    }
+
+    /// Si la transacción que escribió en vocab_es se deshace, el índice no conserva la fila.
+    func testIndiceVocabOlvidaLoQueDeshaceUnaTransaccion() throws {
+        struct Falla: Error {}
+        let bd = try nuevaBD(en: t0)
+        XCTAssertThrowsError(try bd.transaccion {
+            try bd.insertarVocab(forma: "xa", lema: "xa", categoria: "verbo", rasgos: nil)
+            XCTAssertEqual(bd.entradasEspanol(forma: "xa").count, 1, "dentro de la transacción se ve")
+            throw Falla()
+        })
+        XCTAssertEqual(bd.entradasEspanol(forma: "xa"), [], "tras el ROLLBACK ya no está")
+    }
+
+    /// Búsqueda sin tildes ni mayúsculas y en el orden del archivo, como antes del índice.
+    func testIndiceVocabBuscaPorClaveYConservaElOrden() throws {
+        let bd = try nuevaBD(en: t0)
+        try bd.insertarVocab(forma: "-án", lema: "ar,er,ir", categoria: "terminacion_futuro", rasgos: "t=futuro")
+        try bd.insertarVocab(forma: "-an", lema: "ar", categoria: "terminacion_presente", rasgos: "t=presente")
+        XCTAssertEqual(bd.entradasEspanol(forma: "-ÁN").map(\.categoria), ["terminacion_futuro", "terminacion_presente"])
+    }
+
     // MARK: - Registro de preguntas
 
     func testRegistrarYLeerPreguntas() throws {

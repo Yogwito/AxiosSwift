@@ -15,7 +15,8 @@
 #          pegada al infinitivo completo, como en el futuro: llegar-án)
 #   f = qué pregunta un interrogativo: sujeto, objeto o circunstancial (regla R5 de la BNF)
 #   resultado = tiempo que da una perífrasis ("van a llegar" → futuro)
-#   tr = transitividad de un verbo: transitivo, intransitivo o copulativo (regla R4)
+#   tr = transitividad de un verbo: transitivo, intransitivo, ambitransitivo (admite
+#        objeto pero no lo exige: "hablar") o copulativo (reglas R4 y R5)
 # En las terminaciones el lema es la clase de verbo (ar, er, ir) a la que se aplican.
 # La categoría de las terminaciones lleva el tiempo porque vocab_es no admite dos filas
 # con la misma forma y categoría (-amos es presente y pasado de los verbos en -ar).
@@ -108,7 +109,10 @@ ir|ir|infinitivo|
 # --- Transitividad: si el verbo pide objeto (regla R4 de la BNF) ---------------
 # Con un verbo transitivo, un nombre detrás del verbo es el objeto salvo que otro
 # sintagma ya lo sea: "¿Vieron nuestras naves?" = (ellos) vieron nuestras naves.
-# Los intransitivos y copulativos dejan que la concordancia decida ("Llegarán 15 naves").
+# Los intransitivos, ambitransitivos y copulativos dejan que la concordancia decida
+# ("Llegarán 15 naves"). Con un intransitivo, "qué" no puede ser objeto: es el sujeto
+# ("¿Qué llegó?"); hablar es ambitransitivo para que "¿Qué habla?" siga preguntando
+# por lo que se dice.
 ver|ver|transitividad|tr=transitivo
 enviar|enviar|transitividad|tr=transitivo
 querer|querer|transitividad|tr=transitivo
@@ -117,7 +121,7 @@ visitar|visitar|transitividad|tr=transitivo
 esperar|esperar|transitividad|tr=transitivo
 llegar|llegar|transitividad|tr=intransitivo
 venir|venir|transitividad|tr=intransitivo
-hablar|hablar|transitividad|tr=intransitivo
+hablar|hablar|transitividad|tr=ambitransitivo
 ir|ir|transitividad|tr=intransitivo
 ser|ser|transitividad|tr=copulativo
 estar|estar|transitividad|tr=copulativo
@@ -139,12 +143,14 @@ ellos|ellos|pronombre|p=3;n=pl
 ellas|ellas|pronombre|p=3;n=pl
 
 # --- Posesivos: el lema es el pronombre del poseedor; n es el número del nombre ---
+# "su"/"sus" tienen varios poseedores posibles y sin contexto se usa el primero (R6).
+# Va primero "ustedes" porque todas las preguntas van dirigidas a los alienígenas.
 mi|yo|posesivo|n=sg
 mis|yo|posesivo|n=pl
 tu|tú|posesivo|n=sg
 tus|tú|posesivo|n=pl
-su|él,ellos,usted,ustedes|posesivo|n=sg
-sus|él,ellos,usted,ustedes|posesivo|n=pl
+su|ustedes,él,ellos,usted|posesivo|n=sg
+sus|ustedes,él,ellos,usted|posesivo|n=pl
 nuestro|nosotros|posesivo|n=sg
 nuestra|nosotros|posesivo|n=sg
 nuestros|nosotros|posesivo|n=pl

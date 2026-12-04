@@ -298,4 +298,282 @@ final class CargadorTests: XCTestCase {
         XCTAssertEqual(cargas[1].filas, 2)
         XCTAssertEqual(cargas[1].errores, "línea 3: falta la palabra en español")
     }
+
+    // MARK: - Blindaje del cargador (auditoría de robustez)
+
+    /// CLI con el pipeline real sobre `bd`, como la usa el jurado.
+    private func cli(_ bd: BaseDatos) throws -> CLI {
+        CLI(
+            bd: bd, traductor: Pipeline.traducir, raizDatos: try raizRepo().appendingPathComponent("data"),
+            zonaHoraria: TimeZone(identifier: "UTC")!
+        )
+    }
+
+    // X1
+    func testPalabraDemasiadoLargaEsErrorDeLinea() throws {
+        let maximo = Corrector.maximoLetras
+        let larga = String(repeating: "x", count: maximo + 1)
+        let justa = String(repeating: "y", count: maximo)
+        let bd = try nuevaBD(en: t0)
+
+        let lexico = try bd.cargar(archivo: archivoTemporal("""
+            #lexico
+            \(larga)|k|o|sustantivo
+            nave|\(larga)|gor|sustantivo
+            territorio \(larga)|k|o|sustantivo
+            \(justa)|kj|oj|sustantivo
+
+            """))
+        XCTAssertEqual(lexico.errores.map(\.linea), [2, 3, 4])
+        for error in lexico.errores {
+            XCTAssertTrue(error.motivo.hasPrefix("palabra de más de \(maximo) letras"), error.motivo)
+        }
+        XCTAssertEqual(lexico.nuevas, 2, "la palabra de \(maximo) letras sí entra, en las dos lenguas")
+        XCTAssertNil(bd.traduccion(es: "nave", lengua: .kethari, en: nil))
+
+        let vocab = try bd.cargar(archivo: archivoTemporal("#vocab_es\n\(larga)|x|sustantivo|\n"))
+        XCTAssertEqual(vocab.errores.count, 1)
+        XCTAssertTrue(vocab.errores[0].motivo.hasPrefix("palabra de más de \(maximo) letras"), vocab.errores[0].motivo)
+        XCTAssertEqual(try bd.contarFilas("vocab_es"), 0)
+    }
+
+    // X1: sin el límite, una palabra de 8 000 letras hacía tardar 24 s esta pregunta (release).
+    func testPalabraLargaEnElLexicoNoCuelgaLaTraduccion() throws {
+        let bd = try nuevaBD(en: t0)
+        let cli = try cli(bd)
+        _ = cli.ejecutar(["inicializar"])
+        let archivo = try archivoTemporal("#lexico\n\(String(repeating: "x", count: 8_000))|k|o|sustantivo\n")
+        XCTAssertTrue(cli.ejecutar(["cargar", archivo.path]).contains("palabra de más de"))
+
+        let inicio = Date()
+        let salida = cli.ejecutar(["traducir", "¿Vienen las nabes?"])
+        let segundos = Date().timeIntervalSince(inicio)
+
+        XCTAssertTrue(salida.contains("Registrada como"), salida)
+        XCTAssertLessThan(segundos, 1, "traducir tardó \(segundos) s")
+    }
+
+    // A3
+    func testLexicoConOtraFormaVigenteEsErrorDeLinea() throws {
+        let bd = try nuevaBD(en: t0)
+        try bd.cargar(archivo: archivoDatos("lexico_v0.7.txt"))
+        let filas = try bd.contarFilas("lexico")
+
+        let r = try bd.cargar(archivo: archivoTemporal("#lexico|version=0.9\nnave|kumo|gor|sustantivo\n"))
+
+        XCTAssertEqual(r.errores.map(\.motivo), ["'nave' ya es 'kum' en kethari; para cambiarla use CORRECCION"])
+        XCTAssertEqual(r.nuevas, 0)
+        XCTAssertEqual(try bd.contarFilas("lexico"), filas)
+        XCTAssertEqual(bd.traduccion(es: "nave", lengua: .kethari, en: nil), "kum")
+
+        let palabra = try cli(bd).ejecutar(["palabra", "nave"])
+        let vigentesKethari = palabra.split(separator: "\n").filter { $0.contains("kethari:") && $0.contains("→ vigente]") }
+        XCTAssertEqual(vigentesKethari.count, 1, palabra)
+        XCTAssertFalse(palabra.contains("kumo"), palabra)
+    }
+
+    // A3: si una lengua choca, la otra lengua de la misma línea tampoco entra.
+    func testLineaDeLexicoConChoqueNoEntraAMedias() throws {
+        let bd = try nuevaBD(en: t0)
+        try bd.cargar(archivo: archivoDatos("lexico_v0.7.txt"))
+        XCTAssertNil(bd.traduccion(es: "6", lengua: .kethari, en: nil))
+
+        let r = try bd.cargar(archivo: archivoTemporal("#lexico\n6|nuevo|sax|numero\n"))
+
+        XCTAssertEqual(r.errores.map(\.motivo), ["'6' ya es 'sab' en ozh; para cambiarla use CORRECCION"])
+        XCTAssertNil(bd.traduccion(es: "6", lengua: .kethari, en: nil), "la forma Kethari de la línea no se quedó")
+        XCTAssertEqual(bd.traduccion(es: "6", lengua: .ozh, en: nil), "sab")
+    }
+
+    // R3
+    func testBaseImposibleEsErrorDeLinea() throws {
+        let bd = try nuevaBD(en: t0)
+        try bd.cargar(archivo: archivoDatos("reglas_v0.7.txt"))
+        let valores = ["0", "1", "-5", "999", "abc"]
+
+        let r = try bd.cargar(archivo: archivoTemporal(
+            "#reglas\n" + valores.map { "kethari|base|\($0)\n" }.joined()
+        ))
+
+        let rango = Cifras.basesValidas
+        XCTAssertEqual(r.errores.map(\.motivo), valores.map {
+            "base no válida: '\($0)' (debe ser un entero entre \(rango.lowerBound) y \(rango.upperBound))"
+        })
+        XCTAssertEqual(r.nuevas, 0)
+        XCTAssertEqual(bd.regla("base", lengua: .kethari), "6")
+
+        let extremos = try bd.cargar(archivo: archivoTemporal(
+            "#reglas\nkethari|base|\(rango.lowerBound)\nozh|base|\(rango.upperBound)\n"
+        ))
+        XCTAssertEqual(extremos.errores, [])
+        XCTAssertEqual(bd.regla("base", lengua: .kethari), String(rango.lowerBound))
+    }
+
+    // B4 a
+    func testCargarUnaCarpetaDiceQueEsCarpeta() throws {
+        let bd = try nuevaBD(en: t0)
+        let carpeta = try raizRepo().appendingPathComponent("data")
+        XCTAssertThrowsError(try bd.cargar(archivo: carpeta)) { error in
+            XCTAssertEqual(error as? ErrorCarga, .esCarpeta(carpeta.path))
+        }
+        let salida = try cli(bd).ejecutar(["cargar", carpeta.path])
+        XCTAssertTrue(salida.contains("es una carpeta"), salida)
+        XCTAssertEqual(try bd.contarFilas("carga"), 0)
+    }
+
+    // B4 a
+    func testArchivoSinPermisoDeLectura() throws {
+        let url = try archivoTemporal("SENAL|1|kethari|an|x\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+        try XCTSkipIf(FileManager.default.isReadableFile(atPath: url.path), "el usuario puede leerlo igual (root)")
+
+        let bd = try nuevaBD(en: t0)
+        XCTAssertThrowsError(try bd.cargar(archivo: url)) { error in
+            XCTAssertEqual(error as? ErrorCarga, .sinPermisoLectura(url.path))
+        }
+        let salida = try cli(bd).ejecutar(["cargar", url.path])
+        XCTAssertTrue(salida.contains("sin permiso de lectura"), salida)
+    }
+
+    // B4 b
+    func testVozDeSenalNoValidaEsErrorDeLinea() throws {
+        let bd = try nuevaBD(en: t0)
+        let r = try bd.cargar(archivo: archivoTemporal("""
+            SENAL|60|pepito|an teka|x
+            SENAL|61|es|an teka|x
+            SENAL|62|KETHARI|an teka|x
+            SENAL|63|ozh|ʔen mak|x
+            SENAL|64|desconocida||x
+
+            """))
+
+        XCTAssertEqual(r.errores.map(\.linea), [1, 2])
+        XCTAssertEqual(r.errores.first?.motivo, "voz no válida: 'pepito' (debe ser kethari, ozh o desconocida)")
+        XCTAssertEqual(r.nuevas, 3)
+        XCTAssertEqual(try bd.todasLasSenales().map(\.voz), ["kethari", "ozh", "desconocida"])
+    }
+
+    // B4 c
+    func testVocabConCategoriaVaciaNoSeDuplica() throws {
+        let bd = try nuevaBD(en: t0)
+        let r = try bd.cargar(archivo: archivoTemporal("#vocab_es\nzzz|zzz||\nzzz|zzz||\nzzz|zzz|sustantivo|\n"))
+
+        XCTAssertEqual(r.errores, [])
+        XCTAssertEqual(r.nuevas, 2, "sin categoría y sustantivo")
+        XCTAssertEqual(r.omitidas, 1)
+        XCTAssertEqual(try bd.contarFilas("vocab_es"), 2)
+
+        let otra = try bd.cargar(archivo: archivoTemporal("#vocab_es\nzzz|zzz||\n"))
+        XCTAssertEqual(otra.nuevas, 0)
+        XCTAssertEqual(try bd.contarFilas("vocab_es"), 2)
+    }
+
+    // B1
+    func testCaracterNuloEsErrorDeLinea() throws {
+        let bd = try nuevaBD(en: t0)
+        let senales = try bd.cargar(archivo: archivoTemporal("SENAL|50|kethari|an\u{0}teka secreta|x\nSENAL|51|kethari|an|x\n"))
+        XCTAssertEqual(senales.errores.map(\.motivo), ["carácter nulo en la línea"])
+        XCTAssertEqual(try bd.todasLasSenales().map(\.dia), [51])
+
+        let lexico = try bd.cargar(archivo: archivoTemporal("#lexico\ngato\u{0}perro|mau|miu|sustantivo\n"))
+        XCTAssertEqual(lexico.errores.map(\.linea), [2])
+        XCTAssertNil(bd.traduccion(es: "gato", lengua: .kethari, en: nil))
+    }
+
+    // N3
+    func testMilLineasRotasListanCincuentaErrores() throws {
+        let bd = try nuevaBD(en: t0)
+        let contenido = "SENAL|1|kethari|an|x\n"
+            + (1...1_000).map { "SENAL|cero|kethari|rota \($0)|x\n" }.joined()
+        let url = try archivoTemporal(contenido)
+
+        let r = try bd.cargar(archivo: url)
+        XCTAssertEqual(r.errores.count, 1_000, "ResultadoCarga conserva todos")
+        XCTAssertEqual(r.resumenErrores.count, ResultadoCarga.maximoErroresListados + 1)
+        XCTAssertEqual(r.resumenErrores.first, "línea 2: día no válido: 'cero' (debe ser un entero mayor que 0)")
+        XCTAssertEqual(r.resumenErrores.last, "…y 950 más")
+
+        let guardados = try XCTUnwrap(try bd.registrosCarga().last?.errores)
+        XCTAssertEqual(guardados.split(separator: "\n").map(String.init), r.resumenErrores)
+
+        let salida = try cli(bd).ejecutar(["cargar", url.path])
+        let lineas = salida.split(separator: "\n")
+        XCTAssertTrue(lineas.contains("  errores: 1000"), salida)
+        XCTAssertEqual(lineas.filter { $0.hasPrefix("  línea ") }.count, 50)
+        XCTAssertEqual(lineas.last, "  …y 950 más")
+    }
+
+    // MARK: - N1: vocab_es en una BD existente
+
+    func testVocabActualizaLemaYRasgosEnUnaBDExistente() throws {
+        let bd = try nuevaBD(en: t0)
+        try bd.cargar(archivo: archivoTemporal("#vocab_es\nnavíos|navío|sustantivo|g=m;n=sg\n"))
+
+        let cambio = try archivoTemporal("#vocab_es\nnavíos|navío|sustantivo|g=m;n=pl\n")
+        let r = try bd.cargar(archivo: cambio)
+        XCTAssertEqual(r.actualizadas, 1)
+        XCTAssertEqual(r.nuevas, 0)
+        XCTAssertEqual(r.omitidas, 0)
+        XCTAssertEqual(r.avisos, [])
+        XCTAssertEqual(bd.entradasEspanol(forma: "navios").map(\.rasgos), [["g": "m", "n": "pl"]])
+        XCTAssertEqual(try bd.contarFilas("vocab_es"), 1)
+
+        let otraVez = try bd.cargar(archivo: cambio)
+        XCTAssertEqual(otraVez.nuevas, 0)
+        XCTAssertEqual(otraVez.actualizadas, 0)
+        XCTAssertEqual(otraVez.omitidas, 1)
+
+        let salida = try cli(bd).ejecutar(["cargar", cambio.path])
+        XCTAssertTrue(salida.contains("  actualizadas: 0"), salida)
+    }
+
+    /// El archivo real: "ustedes" sin `pv=3` llega a una BD ya inicializada.
+    func testVocabRealCambiadoLlegaAUnaBDInicializada() throws {
+        let bd = try nuevaBD(en: t0)
+        let original = try String(contentsOf: archivoDatos("vocab_es_v0.7.txt"), encoding: .utf8)
+        try bd.cargar(archivo: archivoDatos("vocab_es_v0.7.txt"))
+        XCTAssertEqual(bd.entradasEspanol(forma: "ustedes").first?.rasgos["pv"], "3")
+
+        let cambiado = original.replacingOccurrences(
+            of: "ustedes|ustedes|pronombre|p=2;n=pl;pv=3", with: "ustedes|ustedes|pronombre|p=2;n=pl"
+        )
+        XCTAssertNotEqual(cambiado, original)
+        let r = try bd.cargar(archivo: archivoTemporal(cambiado))
+
+        XCTAssertEqual(r.actualizadas, 1)
+        XCTAssertNil(bd.entradasEspanol(forma: "ustedes").first?.rasgos["pv"])
+    }
+
+    /// Recargar el mismo archivo con otra categoría para una forma: se agrega y se avisa.
+    func testVocabConCambioDeCategoriaAvisa() throws {
+        let bd = try nuevaBD(en: t0)
+        let url = try archivoTemporal("#vocab_es\nustedes|ustedes|pronombre|p=2;n=pl;pv=3\n")
+        try bd.cargar(archivo: url)
+
+        try Data("#vocab_es\nustedes|ustedes|sustantivo|n=pl\n".utf8).write(to: url)
+        let r = try bd.cargar(archivo: url)
+
+        XCTAssertEqual(r.errores, [])
+        XCTAssertEqual(r.nuevas, 1)
+        XCTAssertEqual(r.avisos.map(\.linea), [2])
+        XCTAssertEqual(
+            r.avisos.first?.motivo,
+            "'ustedes' cambia de categoría: ya estaba como 'pronombre' y se agrega como 'sustantivo'; la fila anterior se conserva"
+        )
+        XCTAssertEqual(bd.entradasEspanol(forma: "ustedes").map(\.categoria), ["pronombre", "sustantivo"])
+
+        try Data("#vocab_es\nustedes|ustedes|pronombre|p=2;n=pl;pv=3\nustedes|ustedes|sustantivo|n=pl\n".utf8).write(to: url)
+        let salida = try cli(bd).ejecutar(["cargar", url.path])
+        XCTAssertFalse(salida.contains("avisos:"), "el archivo ya da las dos categorías: \(salida)")
+    }
+
+    /// Una forma con otra categoría que viene de otro archivo no es un cambio de categoría.
+    func testVocabConOtraCategoriaDeOtroArchivoNoAvisa() throws {
+        let bd = try nuevaBD(en: t0)
+        try bd.cargar(archivo: archivoTemporal("#vocab_es\nun|un|articulo|g=m;n=sg\n"))
+        let r = try bd.cargar(archivo: archivoTemporal("#vocab_es\nun|uno|numeral|v=1\n"))
+        XCTAssertEqual(r.nuevas, 1)
+        XCTAssertEqual(r.avisos, [])
+    }
 }

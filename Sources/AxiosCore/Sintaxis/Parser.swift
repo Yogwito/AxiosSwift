@@ -9,6 +9,10 @@ import Foundation
 final class Parser {
     let tokens: [Token]
     let clases: [ClaseToken]
+    /// Índice de la primera palabra que no tiene ninguna categoría, si la hay. Las
+    /// palabras que van detrás no se clasifican (quedan con `ClaseToken()`): el análisis
+    /// va a fallar ahí de todos modos, y clasificar una entrada larga entera costaba minutos.
+    let primeraDesconocida: Int?
     let clasificador: Clasificador
     private(set) var posicion = 0
     /// No terminales visitados, en orden, con el token donde empezó cada uno:
@@ -27,9 +31,30 @@ final class Parser {
             tokens.append(Token(tipo: .fin, texto: "", linea: ultimo?.linea ?? 1, columna: columna))
         }
         let clasificador = Clasificador(lexicon: lexicon)
+        // Se clasifica en orden y se para en la primera palabra desconocida (fallo rápido).
+        var clases: [ClaseToken] = []
+        var primeraDesconocida: Int?
+        for token in tokens {
+            guard primeraDesconocida == nil else {
+                clases.append(ClaseToken())
+                continue
+            }
+            let clase = clasificador.clasificar(token)
+            if token.tipo == .palabra && !clase.esConocida {
+                primeraDesconocida = clases.count
+            }
+            clases.append(clase)
+        }
         self.tokens = tokens
-        self.clases = tokens.map(clasificador.clasificar)
+        self.clases = clases
+        self.primeraDesconocida = primeraDesconocida
         self.clasificador = clasificador
+    }
+
+    /// La palabra `i` quedó sin clasificar por ir detrás de la primera desconocida.
+    func sinAnalizar(_ i: Int) -> Bool {
+        guard let primeraDesconocida else { return false }
+        return i > primeraDesconocida && tokens[i].tipo == .palabra
     }
 
     // MARK: - Cursor
@@ -56,6 +81,11 @@ final class Parser {
     /// Cada no terminal llama a esto al empezar, para el recorrido de la traza.
     func visitar(_ noTerminal: String) {
         recorrido.append("\(noTerminal)[\(actual.tipo == .fin ? "fin" : actual.texto)]")
+    }
+
+    /// Texto de los tokens desde `inicio` hasta el actual (sin incluirlo).
+    func texto(desde inicio: Int) -> String {
+        tokens[inicio..<max(inicio, posicion)].map(\.texto).joined(separator: " ")
     }
 
     /// Error en el token actual.
@@ -94,6 +124,8 @@ struct SNAnalizado {
     /// Persona con la que concuerda el verbo (pv o p en pronombres; 3 en nombres).
     var persona: Int
     var plural: Bool
+    /// Las palabras del sintagma tal como se escribieron ("un mensaje"), para los errores.
+    var texto: String
 }
 
 struct DeterminanteAnalizado {

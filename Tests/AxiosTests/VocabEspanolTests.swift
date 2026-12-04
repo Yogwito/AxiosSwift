@@ -114,7 +114,7 @@ final class VocabEspanolTests: XCTestCase {
         XCTAssertEqual(fue[0].rasgos, ["p": "3", "n": "sg", "t": "pasado"])
 
         let su = bd.entradasEspanol(forma: "su")
-        XCTAssertEqual(su.first?.lemas.first, "el", "el primer candidato es el que se usa por defecto")
+        XCTAssertEqual(su.first?.lemas.first, "ustedes", "el primer candidato es el que se usa por defecto")
         XCTAssertEqual(bd.entradasEspanol(forma: "inexistente"), [])
     }
 
@@ -231,10 +231,16 @@ final class VocabEspanolTests: XCTestCase {
         for verbo in verbosLexico + infinitivos {
             let fila = transitividad.first { $0.forma == verbo }
             XCTAssertNotNil(fila, "falta la fila de transitividad de \(verbo)")
-            XCTAssertTrue(["transitivo", "intransitivo", "copulativo"].contains(fila?.rasgos["tr"] ?? ""), verbo)
+            XCTAssertTrue(["transitivo", "intransitivo", "ambitransitivo", "copulativo"].contains(fila?.rasgos["tr"] ?? ""), verbo)
             XCTAssertEqual(fila?.lemas, [verbo])
         }
         XCTAssertEqual(Set(transitividad.map(\.forma)), Set(verbosLexico + infinitivos), "solo verbos")
+    }
+
+    /// "hablar" admite objeto ("hablar la paz") pero no lo exige: es ambitransitivo.
+    func testHablarEsAmbitransitivo() throws {
+        let fila = try filasDelArchivo().first { $0.categoria == "transitividad" && $0.forma == "hablar" }
+        XCTAssertEqual(fila?.rasgos["tr"], "ambitransitivo")
     }
 
     /// La perífrasis "ir a": su forma es un verbo conocido, su lema una preposición y

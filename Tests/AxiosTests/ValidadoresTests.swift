@@ -179,4 +179,86 @@ final class ValidadoresTests: XCTestCase {
         XCTAssertTrue(validarKethari("yo do casas ver q", lexicon: falso).valida)
         XCTAssertFalse(validarKethari("yo do casa ver", lexicon: falso).valida)
     }
+
+    // MARK: - Robustez (informe de seguridad 2: C2, A2, N5)
+
+    /// C2: un número con muchas cifras desbordaba `Cifras.valor` y tumbaba el programa.
+    /// Ahora es una frase inválida con la columna del número.
+    func testNumeroConMuchasCifrasEsInvalidoSinCaerse() {
+        let kethari = Array(repeating: "pai", count: 31).joined(separator: "-")
+        let rk = k("\(kethari) kumesh vin")
+        XCTAssertFalse(rk.valida)
+        XCTAssertEqual(rk.columna, 1)
+        XCTAssertTrue(rk.motivo?.contains("demasiadas cifras") == true, rk.motivo ?? "")
+
+        let ozh = Array(repeating: "hev", count: 26).joined(separator: "-")
+        let ro = o("sur zi \(ozh) gor")
+        XCTAssertFalse(ro.valida)
+        XCTAssertEqual(ro.columna, 8)
+        XCTAssertTrue(ro.motivo?.contains("demasiadas cifras") == true, ro.motivo ?? "")
+    }
+
+    /// El máximo sigue valiendo: 6 cifras (9 999 en Kethari son 6).
+    func testSeisCifrasSiguenValiendo() {
+        XCTAssertTrue(k("ti-ti-mok-ti-mok-sel kumesh vin").valida)
+        XCTAssertFalse(k("ti-ti-mok-ti-mok-sel-vo kumesh vin").valida)
+    }
+
+    /// A2: una regla "base" absurda tumbaba el programa (rango inválido o pow fuera de Int).
+    /// Ahora la base solo se acepta entre 2 y 10, y si no, la frase es inválida con motivo.
+    func testBaseAbsurdaNoTumbaElValidador() {
+        for base in ["-5", "0", "1", "11", "99999999999"] {
+            let falso = LexiconFalso(
+                traducciones: [.kethari: ["0": "zo", "1": "un", "2": "do"]],
+                reglas: [.kethari: ["sufijo_plural": "s", "particula_pregunta": "q", "base": base, "separador_numero": "-"]],
+                categorias: [.kethari: ["yo": "pronombre", "casa": "sustantivo", "ver": "verbo"]]
+            )
+            let r = validarKethari("yo un-do casas ver", lexicon: falso)
+            XCTAssertFalse(r.valida, "base \(base)")
+            XCTAssertTrue(r.motivo?.contains("base") == true, "base \(base): \(r.motivo ?? "")")
+        }
+    }
+
+    /// N5: el validador aceptaba cualquier cantidad de sintagmas; el generador escribe
+    /// como mucho un sujeto y un objeto.
+    func testKethariComoMuchoSujetoYObjeto() {
+        XCTAssertTrue(k("anir ulesh nukorok").valida)
+        let r = k("kum kum kum vin")
+        XCTAssertFalse(r.valida)
+        XCTAssertEqual(r.columna, 9)
+        // Con interrogativo sujeto, solo cabe un objeto.
+        XCTAssertTrue(k("sem ombra salok ka").valida)
+        XCTAssertFalse(k("sem ombra ombra salok ka").valida)
+    }
+
+    /// Informe de seguridad 3, R1: con posesivo en el sujeto ("sus naves quieren un
+    /// mensaje" → `ulesh kumesh ombra thal`) el pronombre se leía como sujeto suelto y
+    /// quedaban dos objetos, y el tope de sintagmas rechazaba una traducción correcta.
+    func testPosesivoEnElSujetoConObjetoEsValido() {
+        let r = k("ulesh kumesh ombra thal")
+        XCTAssertTrue(r.valida, r.motivo ?? "")
+        XCTAssertEqual(r.estructura, "[S ulesh kumesh] [O ombra] [V thal]")
+        XCTAssertEqual(k("anir kumesh ir vael dunok").estructura, "[S anir kumesh] [O ir vael] [V dunok]")
+        // Sin objeto detrás, el pronombre sigue siendo el sujeto por sí solo.
+        XCTAssertEqual(k("ulesh anir vael kor ka").estructura, "[S ulesh] [O anir vael] [V kor] [PREG]")
+        XCTAssertEqual(k("ir yorr mi ka").estructura, "[S ir] [O yorr] [V mi] [PREG]")
+        // Y lo que sobra de verdad se sigue rechazando.
+        XCTAssertFalse(k("ulesh kumesh ombra ombra thal").valida)
+    }
+
+    func testOzhComoMuchoSujetoYObjeto() {
+        XCTAssertTrue(o("ʔoka dra zi ʔenka vesh").valida)
+        let r = o("sur zi gor gor gor")
+        XCTAssertFalse(r.valida)
+        XCTAssertEqual(r.columna, 16)
+    }
+
+    /// N5: una frase enorme se rechaza sin analizarla, como en traducir.
+    func testFraseDemasiadoLargaSeRechaza() {
+        let larga = Array(repeating: "kum", count: 4_000).joined(separator: " ") + " vin"
+        let r = k(larga)
+        XCTAssertFalse(r.valida)
+        XCTAssertTrue(r.motivo?.contains("demasiado larga") == true, r.motivo ?? "")
+        XCTAssertFalse(o(larga).valida)
+    }
 }
