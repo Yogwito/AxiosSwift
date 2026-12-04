@@ -7,6 +7,23 @@ public enum ErrorBD: Error, Equatable {
     case esquema(String)
 }
 
+/// La palabra ya tiene otra forma vigente en esa lengua. Cargar el léxico solo agrega
+/// lo que no se conoce; cambiar una traducción es trabajo de una CORRECCION, que deja
+/// historial (auditoría de robustez, A3).
+public struct FormaVigenteDistinta: Error, Equatable {
+    public var es: String
+    public var lengua: Lengua
+    public var vigente: String
+    public var nueva: String
+
+    public init(es: String, lengua: Lengua, vigente: String, nueva: String) {
+        self.es = es
+        self.lengua = lengua
+        self.vigente = vigente
+        self.nueva = nueva
+    }
+}
+
 /// Le indica a SQLite que copie el texto enlazado (el buffer de Swift es temporal).
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -29,11 +46,23 @@ public final class BaseDatos: Lexicon {
 
     // MARK: - Apertura
 
+    /// Versión del esquema que crea `schema.sql`, guardada en `PRAGMA user_version`.
+    static let versionEsquema = 1
+
+    /// Milisegundos que una conexión espera a que otra suelte la BD antes de dar
+    /// "database is locked" (auditoría de robustez, M1 y N2).
+    static let esperaMaximaMs: Int32 = 5_000
+
     /// Abre o crea la base de datos en `ruta` (":memory:" para una en memoria)
     /// y aplica el esquema.
+    ///
+    /// Si el archivo o su carpeta no se pueden escribir, se abre solo para leer y como
+    /// inmutable: una BD en modo WAL no se podría leer de otra forma en una carpeta de solo
+    /// lectura, porque SQLite necesita crear a su lado el archivo `-shm`.
     public init(ruta: String) throws {
+        let (destino, opciones, soloLectura) = BaseDatos.modoApertura(ruta)
         var conexion: OpaquePointer?
-        let rc = sqlite3_open_v2(ruta, &conexion, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
+        let rc = sqlite3_open_v2(destino, &conexion, opciones, nil)
         guard rc == SQLITE_OK, let conexion else {
             let mensaje = conexion.map { String(cString: sqlite3_errmsg($0)) }
                 ?? String(cString: sqlite3_errstr(rc))
@@ -41,16 +70,109 @@ public final class BaseDatos: Lexicon {
             throw ErrorBD.apertura(mensaje)
         }
         db = conexion
+        sqlite3_busy_timeout(conexion, BaseDatos.esperaMaximaMs)
 
         try ejecutarScript("PRAGMA foreign_keys = ON;")
+        try comprobarIntegridad()
+        if !soloLectura {
+            activarWAL()
+        }
         try aplicarEsquema()
     }
 
     deinit {
-        sqlite3_close(db)
+        cerrar()
     }
 
+    /// Cierra la conexión. Al cerrar la última, SQLite pasa el contenido del `-wal` al
+    /// archivo principal y borra `-wal` y `-shm`, así `axios.db` queda completa por sí
+    /// sola. El programa termina con `exit()`, que no ejecuta `deinit`: sin esta llamada
+    /// todo quedaba en el `-wal`. Después de cerrar, la BD no se puede usar.
+    public func cerrar() {
+        sqlite3_close(db)
+        db = nil
+    }
+
+    /// Ruta, opciones de `sqlite3_open_v2` y si la conexión será de solo lectura.
+    private static func modoApertura(_ ruta: String) -> (String, Int32, Bool) {
+        let normal = (ruta, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, false)
+        let gestor = FileManager.default
+        var esCarpeta: ObjCBool = false
+        guard ruta != ":memory:", !ruta.hasPrefix("file:"),
+              gestor.fileExists(atPath: ruta, isDirectory: &esCarpeta), !esCarpeta.boolValue else {
+            return normal
+        }
+        let url = URL(fileURLWithPath: ruta)
+        let carpeta = url.deletingLastPathComponent().path
+        guard !gestor.isWritableFile(atPath: ruta) || !gestor.isWritableFile(atPath: carpeta) else {
+            return normal
+        }
+        // Si quedó un `-wal` con datos (un proceso que no cerró), "inmutable" lo ignoraría
+        // y se leería una BD vieja o vacía. Con `-wal` y `-shm` ya creados, SQLite puede
+        // leerlo en modo de solo lectura normal.
+        let wal = (try? gestor.attributesOfItem(atPath: ruta + "-wal")[.size] as? Int) ?? 0
+        if wal > 0 {
+            return (ruta, SQLITE_OPEN_READONLY, true)
+        }
+        // `absoluteString` ya escapa espacios, tildes, "?" y "#" como pide la URI de SQLite.
+        return (url.absoluteString + "?immutable=1", SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, true)
+    }
+
+    /// Mensaje de una BD que no pasa `PRAGMA quick_check`.
+    static func mensajeDanada(_ detalle: String) -> String {
+        "La base de datos está dañada (\(detalle)). Bórrela y ejecute `axios inicializar`."
+    }
+
+    /// `PRAGMA quick_check` al abrir. Con una página dañada las lecturas fallaban, el
+    /// error se perdía y el programa respondía "palabra desconocida" o inventaba una
+    /// corrección, y la registraba como buena (auditoría de robustez, X2).
+    private func comprobarIntegridad() throws {
+        var stmt: OpaquePointer?
+        var filas: [String] = []
+        var rc = sqlite3_prepare_v2(db, "PRAGMA quick_check", -1, &stmt, nil)
+        if rc == SQLITE_OK {
+            repeat {
+                rc = sqlite3_step(stmt)
+                if rc == SQLITE_ROW, let stmt {
+                    filas.append(texto(stmt, 0))
+                }
+            } while rc == SQLITE_ROW
+        }
+        sqlite3_finalize(stmt)
+
+        guard rc == SQLITE_OK || rc == SQLITE_DONE else {
+            let mensaje = String(cString: sqlite3_errmsg(db))
+            // Un archivo que no es una BD (o una BD bloqueada) no está "dañado": no se
+            // aconseja borrarlo.
+            if sqlite3_errcode(db) & 0xFF == SQLITE_CORRUPT {
+                throw ErrorBD.apertura(BaseDatos.mensajeDanada(mensaje))
+            }
+            throw ErrorBD.apertura(mensaje)
+        }
+        guard filas == ["ok"] else {
+            throw ErrorBD.apertura(BaseDatos.mensajeDanada(filas.prefix(3).joined(separator: "; ")))
+        }
+    }
+
+    /// Modo WAL: quien lee no bloquea a quien escribe ni al revés, así `historial` o
+    /// `palabra` funcionan durante un `cargar` largo. El modo queda guardado en el
+    /// archivo; si no se puede activar (BD en uso, carpeta sin permiso) se sigue en el
+    /// modo por defecto, porque lo importante es poder leer.
+    private func activarWAL() {
+        let modo = try? consultar("PRAGMA journal_mode", []) { fila in texto(fila, 0) }.first
+        guard let modo, modo.lowercased() != "wal", modo.lowercased() != "memory" else { return }
+        _ = try? consultar("PRAGMA journal_mode = WAL", []) { fila in texto(fila, 0) }
+    }
+
+    /// Ejecuta `schema.sql` solo si la BD no tiene todavía el esquema actual
+    /// (`user_version` menor que `versionEsquema`). Antes se ejecutaba en cada apertura y
+    /// pedía la BD en cada orden, también para leer. Una BD anterior sin `user_version`
+    /// pero con las tablas pasa por aquí una vez (`CREATE ... IF NOT EXISTS`) y queda
+    /// marcada; si no se puede marcar (BD de solo lectura) se sigue igual.
     private func aplicarEsquema() throws {
+        let version = (try? consultar("PRAGMA user_version", []) { fila in entero(fila, 0) }.first) ?? 0
+        guard version < BaseDatos.versionEsquema else { return }
+
         guard let url = Bundle.module.url(forResource: "schema", withExtension: "sql") else {
             throw ErrorBD.esquema("no se encontró schema.sql en los recursos")
         }
@@ -65,6 +187,7 @@ public final class BaseDatos: Lexicon {
         } catch let ErrorBD.sql(mensaje) {
             throw ErrorBD.esquema(mensaje)
         }
+        try? ejecutarScript("PRAGMA user_version = \(BaseDatos.versionEsquema);")
     }
 
     // MARK: - Transacciones
@@ -72,9 +195,12 @@ public final class BaseDatos: Lexicon {
     /// Ejecuta `cuerpo` dentro de una transacción: COMMIT si termina bien,
     /// ROLLBACK si lanza. Si ya hay una transacción abierta se usa un SAVEPOINT,
     /// así las llamadas anidadas (por ejemplo, una corrección dentro de una carga) funcionan.
+    /// `BEGIN IMMEDIATE` pide la escritura al empezar: si otro proceso la tiene, se espera
+    /// (`busy_timeout`). Con un `BEGIN` normal, una transacción que primero lee y luego
+    /// escribe fallaría sin esperar si otro escribió en medio (modo WAL).
     public func transaccion<T>(_ cuerpo: () throws -> T) throws -> T {
         let anidada = sqlite3_get_autocommit(db) == 0
-        try ejecutarScript(anidada ? "SAVEPOINT anidada;" : "BEGIN;")
+        try ejecutarScript(anidada ? "SAVEPOINT anidada;" : "BEGIN IMMEDIATE;")
         do {
             let resultado = try cuerpo()
             try ejecutarScript(anidada ? "RELEASE anidada;" : "COMMIT;")
@@ -132,6 +258,8 @@ public final class BaseDatos: Lexicon {
     /// corrección no vuelve al recargar. Cambiar un significado solo se hace con
     /// `corregirSignificado`, que no pasa por esta comprobación.
     /// - Returns: `true` si insertó una fila, `false` si ya se conocía.
+    /// - Throws: `FormaVigenteDistinta` si la palabra ya tiene otra forma vigente en
+    ///   `lengua`: el léxico no reemplaza una traducción en silencio.
     @discardableResult
     public func insertarLexico(
         es: String, lengua: Lengua, forma: String, categoria: String?, cargaId: Int64?
@@ -146,6 +274,19 @@ public final class BaseDatos: Lexicon {
             [.texto(claveEs), .texto(lengua.rawValue), .texto(forma)]
         ) { _ in true }
         guard existe.isEmpty else { return false }
+
+        let otraVigente = try consultar(
+            """
+            SELECT forma FROM lexico
+            WHERE es_clave = ? AND lengua = ? AND forma <> ? AND vigente_hasta IS NULL
+            ORDER BY vigente_desde DESC, id DESC
+            LIMIT 1
+            """,
+            [.texto(claveEs), .texto(lengua.rawValue), .texto(forma)]
+        ) { fila in texto(fila, 0) }.first
+        if let otraVigente {
+            throw FormaVigenteDistinta(es: es, lengua: lengua, vigente: otraVigente, nueva: forma)
+        }
 
         try ejecutar(
             """
@@ -229,16 +370,64 @@ public final class BaseDatos: Lexicon {
         }
     }
 
-    /// Agrega una forma al vocabulario español. Si ya existe (misma forma y categoría) no hace nada.
-    /// - Returns: `true` si insertó una fila.
+    public enum ResultadoVocab: Equatable {
+        case nueva
+        /// Ya estaba con la misma forma y categoría, pero con otro lema o rasgos.
+        case actualizada
+        case omitida
+    }
+
+    /// Guarda una forma del vocabulario español. La clave es la forma y la categoría:
+    /// - si no existe, se inserta (`.nueva`);
+    /// - si existe con otro lema o rasgos, se actualiza (`.actualizada`). `vocab_es` no
+    ///   está versionada (no es parte del manual de Axios sino de la gramática española),
+    ///   y antes un cambio en el archivo no llegaba nunca a una BD ya creada
+    ///   (auditoría de robustez, N1);
+    /// - si existe igual, no hace nada (`.omitida`).
+    ///
+    /// La categoría se compara con `IS`: el `UNIQUE (forma, categoria)` del esquema no
+    /// impide dos filas con la categoría vacía, porque en SQL dos NULL nunca son iguales
+    /// (auditoría de robustez, B4).
     @discardableResult
-    public func insertarVocab(forma: String, lema: String?, categoria: String?, rasgos: String?) throws -> Bool {
+    public func insertarVocab(
+        forma: String, lema: String?, categoria: String?, rasgos: String?
+    ) throws -> ResultadoVocab {
+        let existentes = try consultar(
+            "SELECT lema, rasgos FROM vocab_es WHERE forma = ? AND categoria IS ?",
+            [.texto(forma), .textoOpcional(categoria)]
+        ) { fila in (lema: textoOpcional(fila, 0), rasgos: textoOpcional(fila, 1)) }
+
+        if existentes.isEmpty {
+            try ejecutar(
+                "INSERT INTO vocab_es (forma, lema, categoria, rasgos) VALUES (?, ?, ?, ?)",
+                [.texto(forma), .textoOpcional(lema), .textoOpcional(categoria), .textoOpcional(rasgos)]
+            )
+            indiceVocab = nil
+            return .nueva
+        }
+        if existentes.allSatisfy({ $0.lema == lema && $0.rasgos == rasgos }) {
+            return .omitida
+        }
         try ejecutar(
-            "INSERT OR IGNORE INTO vocab_es (forma, lema, categoria, rasgos) VALUES (?, ?, ?, ?)",
-            [.texto(forma), .textoOpcional(lema), .textoOpcional(categoria), .textoOpcional(rasgos)]
+            "UPDATE vocab_es SET lema = ?, rasgos = ? WHERE forma = ? AND categoria IS ?",
+            [.textoOpcional(lema), .textoOpcional(rasgos), .texto(forma), .textoOpcional(categoria)]
         )
         indiceVocab = nil
-        return sqlite3_changes(db) > 0
+        return .actualizada
+    }
+
+    /// Categorías con las que `forma` (tal cual, sin normalizar) está en `vocab_es`.
+    func categoriasVocab(forma: String) throws -> [String?] {
+        try consultar("SELECT categoria FROM vocab_es WHERE forma = ? ORDER BY id", [.texto(forma)]) { fila in
+            textoOpcional(fila, 0)
+        }
+    }
+
+    /// Si un archivo con ese nombre ya se cargó antes de la carga `id`.
+    func cargadoAntes(archivo: String, id: Int64) throws -> Bool {
+        try !consultar("SELECT 1 FROM carga WHERE archivo = ? AND id < ? LIMIT 1", [.texto(archivo), .entero(id)]) {
+            _ in true
+        }.isEmpty
     }
 
     // MARK: - Escritura: correcciones del manual
@@ -530,6 +719,8 @@ public final class BaseDatos: Lexicon {
     /// - Returns: el id asignado.
     @discardableResult
     public func registrar(_ r: RegistroPregunta) throws -> Int64 {
+        let original = BaseDatos.recortar(r.original, a: BaseDatos.maximoOriginal)
+        let traza = r.traza.map { BaseDatos.recortar($0, a: BaseDatos.maximoTraza) }
         let json: String
         do {
             json = String(decoding: try JSONEncoder().encode(r.correcciones), as: UTF8.self)
@@ -544,13 +735,26 @@ public final class BaseDatos: Lexicon {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
-                .real(r.fecha.timeIntervalSince1970), .texto(r.original), .textoOpcional(r.normalizada),
+                .real(r.fecha.timeIntervalSince1970), .texto(original), .textoOpcional(r.normalizada),
                 .texto(json), .textoOpcional(r.kethari), .textoOpcional(r.ozh),
                 .entero(r.validaK ? 1 : 0), .entero(r.validaO ? 1 : 0),
-                .textoOpcional(r.motivo), .textoOpcional(r.traza),
+                .textoOpcional(r.motivo), .textoOpcional(traza),
             ]
         )
         return sqlite3_last_insert_rowid(db)
+    }
+
+    /// Caracteres que se guardan de la pregunta y de la traza. Una pregunta de 100 000
+    /// caracteres se rechaza por larga, pero se guardaba entera (y otra vez en la traza):
+    /// unos 200 KB por orden (auditoría de robustez, X3). La validación usa la entrada
+    /// completa; solo se recorta lo que se guarda.
+    static let maximoOriginal = 1_000
+    static let maximoTraza = 20_000
+
+    /// `texto` con como mucho `maximo` caracteres; si se cortó, el último es "…".
+    static func recortar(_ texto: String, a maximo: Int) -> String {
+        guard texto.count > maximo else { return texto }
+        return String(texto.prefix(maximo - 1)) + "…"
     }
 
     /// Preguntas registradas desde `desde` (incluida), o todas si es nil, por fecha e id.
@@ -638,6 +842,12 @@ public final class BaseDatos: Lexicon {
     }
 
     // MARK: - Utilidades para tests
+
+    /// Deja la conexión sin poder escribir (`PRAGMA query_only`), para probar qué pasa
+    /// cuando registrar falla sin depender de permisos del sistema de archivos.
+    func prohibirEscrituras() throws {
+        try ejecutarScript("PRAGMA query_only = ON;")
+    }
 
     /// Filas del léxico (vigentes o no) de una lengua.
     func contarLexico(lengua: Lengua) throws -> Int {

@@ -486,4 +486,55 @@ final class CLITests: XCTestCase {
         XCTAssertEqual(r.codigo, 1, r.salida)
         XCTAssertTrue(r.salida.hasPrefix("Error al cargar"), r.salida)
     }
+
+    // MARK: - Auditoría de robustez
+
+    /// M2: si registrar falla no se muestra ninguna traducción (lo que se muestra está
+    /// registrado) y la orden termina con error.
+    func testSiNoSePuedeRegistrarNoSeMuestraLaTraduccion() throws {
+        let falso: CLI.Traductor = { pregunta, bd, _ in
+            RegistroPregunta(
+                fecha: bd.reloj(), original: pregunta, kethari: "kom vinime ka", ozh: "ʔasur mar oruvi wem",
+                validaK: true, validaO: true
+            )
+        }
+        let (cli, bd) = try nuevaCLI(traductor: falso)
+        try bd.prohibirEscrituras()
+
+        let r = cli.ejecutarConCodigo(["traducir", "¿Cuándo llegan?", "--traza"])
+
+        XCTAssertNotEqual(r.codigo, 0)
+        XCTAssertFalse(r.salida.contains("Kethari:"), r.salida)
+        XCTAssertFalse(r.salida.contains("Ozh:"), r.salida)
+        XCTAssertFalse(r.salida.contains("kom vinime ka"), r.salida)
+        XCTAssertTrue(r.salida.hasPrefix("Error: no se pudo registrar la pregunta ("), r.salida)
+        XCTAssertTrue(r.salida.hasSuffix("). No se transmite nada."), r.salida)
+    }
+
+    /// Sin la carpeta data/, un solo mensaje claro y código de error.
+    func testInicializarSinCarpetaDataDaUnSoloMensaje() throws {
+        let bd = try BaseDatos(ruta: ":memory:")
+        let otro = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let cli = CLI(bd: bd, raizDatos: otro.appendingPathComponent("data"))
+
+        let r = cli.ejecutarConCodigo(["inicializar"])
+
+        XCTAssertEqual(r.codigo, 1)
+        XCTAssertEqual(r.salida, "No encuentro la carpeta data/ en \(otro.path). Ejecute desde la raíz del repo.")
+        XCTAssertEqual(try bd.contarFilas("carga"), 0)
+    }
+
+    /// Un inicializar limpio no da avisos: "un" es artículo y numeral, "-amos" presente y
+    /// pasado, y eso no es un cambio de categoría.
+    func testInicializarNoDaAvisosNiActualizaciones() throws {
+        let (cli, _) = try nuevaCLI()
+        let primera = cli.ejecutar(["inicializar"])
+        XCTAssertFalse(primera.contains("avisos:"), primera)
+        XCTAssertFalse(primera.contains("actualizadas: 1"), primera)
+
+        let segunda = cli.ejecutar(["inicializar"])
+        XCTAssertFalse(segunda.contains("avisos:"), segunda)
+        XCTAssertEqual(segunda.components(separatedBy: "  nuevas: 0").count - 1, 6, segunda)
+        XCTAssertEqual(segunda.components(separatedBy: "  actualizadas: 0").count - 1, 6, segunda)
+    }
 }
