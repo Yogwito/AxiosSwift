@@ -36,4 +36,6 @@ let cli = CLI(
 // Código de salida 1 si la orden falló (informe de seguridad 2, B3).
 let resultado = cli.ejecutarConCodigo(Array(CommandLine.arguments.dropFirst()))
 print(resultado.salida)
+// exit() no ejecuta deinit: se cierra la BD a mano para que el -wal pase al archivo.
+bd.cerrar()
 exit(resultado.codigo)

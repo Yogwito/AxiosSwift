@@ -584,6 +584,28 @@ las correcciones ortográficas aplicadas (JSON), el resultado en cada lengua, si
 traducción pasó la validación, el motivo si no, y la traza de las fases. El índice por
 `fecha` sirve a la orden `historial desde <fecha>`.
 
+**Apertura, concurrencia e integridad.** Cada orden de la CLI es un proceso con su propia
+conexión, y dos órdenes pueden coincidir (dos terminales, o un `cargar` largo mientras se
+traduce). Al abrir, `BaseDatos` hace cuatro cosas. `sqlite3_busy_timeout` de 5 s: si otra
+conexión está escribiendo, se espera a que termine en vez de fallar con "database is
+locked", y las transacciones empiezan con `BEGIN IMMEDIATE` para pedir la escritura al
+principio. `PRAGMA journal_mode=WAL`: quien lee no bloquea a quien escribe ni al revés, así
+`historial` y `palabra` funcionan durante una carga; el modo queda guardado en el archivo, y
+si no se puede activar se sigue en el modo por defecto. `PRAGMA user_version`: `schema.sql`
+solo se ejecuta si vale menos de 1 (el esquema actual), así abrir no pide la escritura en
+cada orden; una BD anterior sin `user_version` pasa una vez por el esquema
+(`CREATE ... IF NOT EXISTS`) y queda marcada. `PRAGMA quick_check`: si la BD está dañada se
+dice al abrir ("La base de datos está dañada (…). Bórrela y ejecute `axios inicializar`."),
+porque las lecturas tratan un error como "no hay filas" y una página rota daba respuestas
+falsas. Antes de `exit()` el programa llama a `BaseDatos.cerrar()`: al cerrar la última
+conexión, SQLite pasa el `-wal` al archivo principal y borra `-wal` y `-shm`, así
+`axios.db` queda completa por sí sola (`exit()` no ejecuta `deinit`, y sin esa llamada todo
+quedaba en el `-wal`). Si el archivo o su carpeta no se pueden escribir, la BD se abre solo
+para leer: inmutable si no hay un `-wal` con datos (en modo WAL, SQLite no podría leerla de
+otra forma en una carpeta de solo lectura) y en solo lectura normal si lo hay (un proceso
+que no cerró), porque "inmutable" ignoraría el `-wal` y se leería una BD vieja o vacía.
+Al registrar, la pregunta se guarda con 1.000 caracteres como máximo y la traza con 20.000.
+
 ### Versionado de léxico y reglas
 
 Una corrección del manual **no borra filas**. Cuando llega un significado nuevo, la fila
@@ -884,6 +906,36 @@ Los ocho pares de P3 en `Tests/pares.txt` (ver [Pruebas](#pruebas)) llevan frase
 español por todo el pipeline con los datos reales: números en base 6 y 10 (6, 15, 26, 36 y
 12) y posesivos delante y detrás, también en una pregunta. Los casos de error están en `DesconocidasTests`, `GeneradorKethariTests`,
 `GeneradorOzhTests` y `NumerosTests`.
+
+### Base de datos y cargador (P4)
+
+Ataques de la auditoría de robustez de la base de datos (bitácora del 2026-12-03, "Blindaje
+de la base de datos"). Cada fila tiene su test, que falla si se desactiva el arreglo.
+
+| Ataque | Antes | Ahora |
+|--------|-------|-------|
+| Cargar una palabra de miles de letras en el léxico y traducir con una errata | El corrector tardaba 24 s con 8.000 letras y días con 1 MB | Error de línea "palabra de más de 30 letras" (`Corrector.maximoLetras`); la pregunta tarda lo normal |
+| Cargar `nave\|kumo\|gor\|sustantivo` con el manual ya cargado | Dos formas vigentes; la traducción cambiaba sin aviso | Error de línea "'nave' ya es 'kum' en kethari; para cambiarla use CORRECCION"; nada cambia |
+| Regla `base` 0, 1, -5, 999 o "abc" | Se cargaba; luego el número no se traducía | Error de línea con el rango del validador (2 a 10) |
+| `cargar` de una carpeta o de un archivo sin permiso de lectura | "no se encontró el archivo" | "es una carpeta, no un archivo" / "sin permiso de lectura" |
+| Señal con voz inventada (`pepito`, `es`) | Se guardaba | Error de línea: kethari, ozh o desconocida |
+| `vocab_es` con la misma forma y categoría vacía dos veces | Dos filas | Una fila (comparación con `IS`) |
+| Línea con un carácter nulo | Se guardaba cortada en el NUL | Error de línea "carácter nulo en la línea" |
+| Un millón de líneas rotas | 74 MB de salida y 69 MB en `carga.errores` | Los primeros 50 errores y "…y N más"; `errores: N` es el total |
+| Cambiar lema o rasgos en `vocab_es` y volver a cargar | "omitidas": el cambio no llegaba a una BD ya creada | Se actualiza y cuenta como `actualizadas`; un cambio de categoría al recargar el mismo archivo da un aviso |
+| `traducir`, `historial` o `palabra` durante un `cargar` grande | "database is locked" al abrir | `historial` y `palabra` leen sin esperar (WAL). `traducir` espera hasta 5 s para registrar; si la carga dura más (300.000 señales: 26 s), no muestra nada y da "no se pudo registrar … No se transmite nada.", código 1 |
+| 40 `traducir` a la vez | 1 de 40 registradas (dos a la vez: ~70 % perdidas) | 40 de 40 (`busy_timeout`) |
+| `chmod 444 axios.db` y traducir | Mostraba la traducción y luego "no se pudo registrar" | Solo "Error: no se pudo registrar la pregunta (…). No se transmite nada.", código 1 |
+| Dañar una página de la BD sin tocar la cabecera | "palabra desconocida" o una corrección inventada, registrada como buena | No se abre: "La base de datos está dañada (…). Bórrela y ejecute `axios inicializar`." |
+| BD en una carpeta `chmod 555` (también con un `-wal` pendiente de un `kill -9`) | Se leía (modo por defecto) | Se sigue leyendo aunque esté en WAL; escribir da error |
+| `traducir` con 100.000 caracteres | Rechazada, pero guardada entera dos veces | Rechazada; se guardan 1.000 caracteres y la traza recortada |
+| `inicializar` fuera de la raíz del repo | Seis errores "no se encontró el archivo" | Un mensaje: `No encuentro la carpeta data/ en <ruta>. Ejecute desde la raíz del repo.` |
+
+Lo que ya resistía y se volvió a comprobar: inyección SQL en `traducir`, `palabra`,
+`historial`, `validar` y `retro` (todo va con `sqlite3_bind_*`), `Ctrl+C` o `kill -9` a mitad
+de un `cargar` (la carga es una transacción: al reabrir no queda nada a medias), `AXIOS_DB`
+apuntando a una carpeta inexistente o a un archivo que no es una BD (mensaje claro, código 1)
+y fechas imposibles en `historial desde`.
 
 ## Pruebas
 

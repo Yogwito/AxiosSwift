@@ -145,8 +145,9 @@ public struct CLI {
             let id = try bd.registrar(registro)
             lineas.append("Registrada como #\(id)")
         } catch {
-            lineas.append("Error: no se pudo registrar la pregunta (\(describir(error)))")
-            return .fallo(lineas.joined(separator: "\n"))
+            // Condición 1 de Axios: lo que se muestra está registrado. Si no se pudo
+            // registrar, no se muestra ninguna traducción (auditoría de robustez, M2).
+            return .fallo("Error: no se pudo registrar la pregunta (\(describir(error))). No se transmite nada.")
         }
         return Salida(lineas.joined(separator: "\n"))
     }
@@ -165,6 +166,12 @@ public struct CLI {
     }
 
     private func inicializar() -> Salida {
+        // Sin la carpeta, un solo mensaje en vez de un error por cada archivo.
+        var esCarpeta: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: raizDatos.path, isDirectory: &esCarpeta), esCarpeta.boolValue else {
+            let donde = raizDatos.deletingLastPathComponent().path
+            return .fallo("No encuentro la carpeta data/ en \(donde). Ejecute desde la raíz del repo.")
+        }
         let salidas = CLI.archivosIniciales.map { cargarArchivo(raizDatos.appendingPathComponent($0)) }
         return Salida(salidas.map(\.texto).joined(separator: "\n\n"), fallo: salidas.contains { $0.fallo })
     }
@@ -177,10 +184,16 @@ public struct CLI {
                 "  tipo: \(r.tipo.rawValue)",
                 "  versión: \(r.version ?? "—")",
                 "  nuevas: \(r.nuevas)",
+                "  actualizadas: \(r.actualizadas)",
                 "  omitidas: \(r.omitidas)",
                 "  errores: \(r.errores.count)",
             ]
-            lineas += r.errores.map { "  línea \($0.linea): \($0.motivo)" }
+            // Como mucho los primeros 50 errores; "errores: N" sigue siendo el total.
+            lineas += r.resumenErrores.map { "  \($0)" }
+            if !r.avisos.isEmpty {
+                lineas.append("  avisos: \(r.avisos.count)")
+                lineas += r.avisos.prefix(ResultadoCarga.maximoErroresListados).map { "  línea \($0.linea): \($0.motivo)" }
+            }
             return Salida(lineas.joined(separator: "\n"))
         } catch {
             return .fallo("Error al cargar \(url.lastPathComponent): \(describir(error))")
@@ -372,6 +385,8 @@ public struct CLI {
     private func describir(_ error: Error) -> String {
         switch error {
         case ErrorCarga.archivoNoEncontrado(let ruta): return "no se encontró el archivo \(ruta)"
+        case ErrorCarga.esCarpeta(let ruta): return "\(ruta) es una carpeta, no un archivo"
+        case ErrorCarga.sinPermisoLectura(let ruta): return "sin permiso de lectura para \(ruta)"
         case ErrorCarga.noEsUTF8(let ruta): return "el archivo \(ruta) no está en UTF-8"
         case ErrorCarga.formatoDesconocido(let nombre):
             return "no se reconoce el formato de \(nombre) (se esperaba #lexico, #reglas, #vocab_es o líneas SENAL|/CORRECCION|)"
